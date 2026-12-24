@@ -1,11 +1,15 @@
-name: Android CI
+name: Android CI & Release
 
 on:
   push:
     branches: [ main ]
+    tags: [ "v*" ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -20,14 +24,64 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Grant execute permission for gradlew
-        run: chmod +x gradlew
+      - name: Set up Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure Unix line endings and execute permission on gradlew
+        run: |
+          sed -i 's/\r$//' gradlew
+          chmod +x gradlew
+
+      - name: Accept Android SDK licenses & install API 36
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
+          $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
       - name: Build Debug APK
         run: ./gradlew assembleDebug --no-daemon
 
-      - name: Upload Debug APK
+      - name: Package versioned APK
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk FlashGuesture-v1.0.0.apk
+          ls -lh FlashGuesture-v1.0.0.apk
+          sha256sum FlashGuesture-v1.0.0.apk
+
+      - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FlashGuesture-v1-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: FlashGuesture-v1.0.0-apk
+          path: FlashGuesture-v1.0.0.apk
+
+      - name: Publish GitHub Release v1.0.0
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v1.0.0"
+          HASH=$(sha256sum FlashGuesture-v1.0.0.apk | awk '{print $1}')
+          cat <<EOF > release_notes.md
+          ## FlashGuesture v1.0.0 — Installable Android APK
+
+          First release of **FlashGuesture**: an 18-gesture flashlight & real-time sensor DSP learning lab for Android (8.0+).
+
+          ### Install on Your Phone
+          1. Tap **FlashGuesture-v1.0.0.apk** below to download.
+          2. Open the APK and allow **"Install from this source"** if prompted.
+          3. Launch **FlashGuesture** — tap the glowing emitter, drag vertically for intensity, horizontally for cone spread, and open **Gestures** / **X-Ray** to explore all 18 triggers.
+             - *Tip:* Grant microphone access inside **Gestures** to unlock the 5 real-time acoustic DSP triggers (Double-Clap, Triple-Clap, Finger Snap, Whistle, Loud Cue).
+
+          ### Highlights
+          - **18 Gesture Triggers** across Motion/IMU, Gyroscope, Acoustic DSP (512-pt FFT), Proximity & Ambient Light, and Hardware Volume Keys + **Pocket Guard**.
+          - **iOS 18 x Teenage Engineering x Nothing OS UI** with volumetric beam cone, illuminated dot-matrix grid, 48 caustic dust motes, 60-tick rotary dial, and 18 custom live animated gesture icons.
+          - **X-Ray Lab** oscilloscope + 32-band FFT spectrum analyzer + draggable threshold line + signal decision log.
+          - **Screen Softbox** (6 calibrated color gels) + Android 13+ variable torch strength + Quick Settings Tile + Foreground Service.
+
+          ### Checksum
+          - **SHA-256:** \`$HASH\`
+          EOF
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" FlashGuesture-v1.0.0.apk --clobber
+            gh release edit "$TAG" --notes-file release_notes.md
+          else
+            gh release create "$TAG" FlashGuesture-v1.0.0.apk --target main --title "FlashGuesture v1.0.0" --notes-file release_notes.md
+          fi
