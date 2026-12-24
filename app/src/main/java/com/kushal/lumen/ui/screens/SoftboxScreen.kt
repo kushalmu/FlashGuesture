@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,6 +95,7 @@ fun SoftboxScreen(
     }
 
     val click = torch.softboxClickIndex.coerceIn(0, 100)
+    val currentClick by rememberUpdatedState(click)
     val dPreset = torch.softboxPresetIndex + 1
     val dPower = (torch.softboxBrightness * 9f).roundToInt().coerceIn(1, 9)
     val dFine = click % 10
@@ -191,18 +193,19 @@ fun SoftboxScreen(
                         .fillMaxWidth()
                         .height(152.dp)
                         .pointerInput(Unit) {
+                            val stepPx = 10.dp.toPx().coerceAtLeast(18f)
                             detectHorizontalDragGestures(
+                                onDragStart = { accumDrag = 0f },
                                 onDragEnd = { dragVelocity = 0f; accumDrag = 0f },
                                 onDragCancel = { dragVelocity = 0f; accumDrag = 0f }
                             ) { change, dragAmount ->
                                 change.consume()
                                 dragVelocity = dragAmount
                                 accumDrag += dragAmount
-                                val stepPx = 18f
-                                if (abs(accumDrag) >= stepPx) {
-                                    val deltaClicks = (-accumDrag / stepPx).toInt()
+                                val deltaClicks = (-accumDrag / stepPx).toInt()
+                                if (deltaClicks != 0) {
                                     accumDrag += deltaClicks * stepPx
-                                    onClickIndexChange(click + deltaClicks)
+                                    onClickIndexChange((currentClick + deltaClicks).coerceIn(0, 100))
                                 }
                             }
                         },

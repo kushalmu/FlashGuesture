@@ -39,38 +39,35 @@ jobs:
 
       - name: Package versioned APK
         run: |
-          cp app/build/outputs/apk/release/app-release.apk FlashGuesture-v3.3.0.apk
-          ls -lh FlashGuesture-v3.3.0.apk
-          sha256sum FlashGuesture-v3.3.0.apk
+          cp app/build/outputs/apk/release/app-release.apk FlashGuesture-v3.3.1.apk
+          ls -lh FlashGuesture-v3.3.1.apk
+          sha256sum FlashGuesture-v3.3.1.apk
 
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FlashGuesture-v3.3.0-apk
-          path: FlashGuesture-v3.3.0.apk
+          name: FlashGuesture-v3.3.1-apk
+          path: FlashGuesture-v3.3.1.apk
 
-      - name: Publish GitHub Release v3.3.0
+      - name: Publish GitHub Release v3.3.1
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v3.3.0"
-          HASH=$(sha256sum FlashGuesture-v3.3.0.apk | awk '{print $1}')
+          TAG="v3.3.1"
+          HASH=$(sha256sum FlashGuesture-v3.3.1.apk | awk '{print $1}')
           cat <<EOF > release_notes.md
-          ## FlashGuesture v3.3.0 — Bug Fixes, Snappy Springs & Card Ripple Micro-Animations
+          ## FlashGuesture v3.3.1 — Smooth Softbox Rotary Drum Fix
 
-          ### Fixes & Upgrades
-          - **Fixed Magnetometer & Proximity Sensor Registration:** Arming \`Magnetic Case Snap\`, \`North Compass Beacon\`, or \`IR Proximity Wave\` at any time now registers hardware sensors immediately.
-          - **Decoupled Softbox Drum & Chromatic Orbs:** Dragging the brushed-aluminum drum now strictly dims/brightens (\`15%–100%\`) without switching your selected color orb.
-          - **Auto-Dismissing Home Toast + Larger \`⇄\` Swap Target:** \`FIRED\` banner fades cleanly after 2.2s, and quick-slot \`⇄\` buttons are now \`34dp\` for effortless tapping.
-          - **Snappier Transitions & Expressive Card Animations:** \`80ms\` tab switching, high-stiffness spring physics, expanding orange ripple-shockwave on armed cards, and \`flashguesture_prefs_v4\` reset (`0/25` OFF).
+          ### Fix
+          - **Fixed Softbox Knob Scroll Bug:** Replaced the stale \`click\` capture inside \`pointerInput(Unit)\` with \`rememberUpdatedState(click)\` + DPI-aware \`10.dp\` step sizing so dragging the brushed-aluminum drum scrolls smoothly across all \`0–100\` clicks.
 
           ### Checksum
           - **SHA-256:** \`$HASH\`
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" FlashGuesture-v3.3.0.apk --clobber
+            gh release upload "$TAG" FlashGuesture-v3.3.1.apk --clobber
             gh release edit "$TAG" --notes-file release_notes.md
           else
-            gh release create "$TAG" FlashGuesture-v3.3.0.apk --target main --title "FlashGuesture v3.3.0 — Snappy Springs & Bug Fixes" --notes-file release_notes.md
+            gh release create "$TAG" FlashGuesture-v3.3.1.apk --target main --title "FlashGuesture v3.3.1 — Smooth Softbox Drum Fix" --notes-file release_notes.md
           fi
