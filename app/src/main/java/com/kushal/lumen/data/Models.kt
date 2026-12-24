@@ -8,14 +8,9 @@ enum class AppTab(val label: String, val code: String) {
     SOFTBOX("Softbox", "03")
 }
 
-enum class TorchMode(val label: String, val shortCode: String) {
-    SOLID("Solid", "SLD"),
-    STROBE("Strobe", "STR"),
-    SOS("SOS", "SOS"),
-    BREATH("Breath", "BRH"),
-    CANDLE("Candle", "CND"),
-    BEACON("Beacon", "BCN"),
-    POLICE("Alert", "ALT")
+enum class TorchMode(val label: String) {
+    SOLID("Solid"),
+    SOS("SOS")
 }
 
 enum class GestureCategory(val title: String, val subtitle: String, val accentHex: Long) {
@@ -28,15 +23,12 @@ enum class GestureCategory(val title: String, val subtitle: String, val accentHe
 
 enum class GestureAction(val label: String) {
     TOGGLE("Toggle Torch"),
-    MAX_TURBO("Max Turbo"),
+    MAX_TURBO("Max Brightness"),
     DIM_NIGHT("Night Dim (20%)"),
-    TOGGLE_STROBE("Toggle Strobe"),
-    CYCLE_MODE("Cycle Mode"),
-    TRIGGER_SOS("Emergency SOS"),
     FLASH_PULSE("Quick Pulse"),
+    TRIGGER_SOS("Emergency SOS"),
     BRIGHTNESS_DIAL("Smooth Dimmer"),
-    TURN_OFF("Force Off"),
-    TOGGLE_SOFTBOX("Open Softbox")
+    TURN_OFF("Turn Off")
 }
 
 enum class GestureId {
@@ -110,10 +102,8 @@ data class SoftboxPreset(
 data class TorchState(
     val isOn: Boolean = false,
     val mode: TorchMode = TorchMode.SOLID,
-    val brightness: Float = 0.85f,
-    val beamSpread: Float = 0.55f,
+    val brightness: Float = 0.90f,
     val warmth: Float = 0.35f,
-    val strobeHz: Float = 6.0f,
     val ledActuallyLit: Boolean = false,
     val maxStrengthLevel: Int = 1,
     val currentStrengthLevel: Int = 1,
@@ -124,28 +114,17 @@ data class TorchState(
     val softboxActive: Boolean = false,
     val softboxPresetIndex: Int = 0,
     val softboxBrightness: Float = 1.0f,
-    val softboxClickIndex: Int = 42 // 0..100 precision dial clicks for the grinder-inspired drum
+    val softboxClickIndex: Int = 42
 )
 
-/**
- * Lightweight value-equal snapshot (no FloatArray copies, no equals()=false!)
- * so Jetpack Compose skips unchanged recompositions and runs butter-smooth at 120 Hz.
- */
 @Immutable
 data class TelemetrySnapshot(
-    val tiltRoll: Float = 0f,
-    val tiltPitch: Float = 0f,
     val proximityNear: Boolean = false,
-    val ambientLux: Float = 120f,
-    val magneticUt: Float = 45f,
-    val azimuthDeg: Float = 0f,
     val pocketBlocked: Boolean = false,
-    val audioDb: Int = -60,
     val micPermissionGranted: Boolean = false,
     val micRunning: Boolean = false,
     val lastTriggeredId: GestureId? = null,
     val lastTriggeredAtMs: Long = 0L,
-    val sensorHz: Int = 0,
     val engineRunning: Boolean = false
 )
 

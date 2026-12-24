@@ -42,16 +42,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -64,13 +63,9 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * Softbox Studio Fill — Redesigned after the 1Zpresso X-Ultra brushed-aluminum grinder dial!
- * Features:
- * - Precision machined aluminum horizontal drum with knurled top collar & scrolling ticks
- * - Giant segmented NDot numeric readout (zone . level . click) with subtle motion blur while dragging
- * - Tactile − / + micro-step circles
- * - Top-left × reset and top-right black ✓ launch fullscreen softbox
- * - Bottom pill preset selector dropdown
+ * Softbox Studio Fill — Redesigned after the 1Zpresso X-Ultra brushed-aluminum grinder dial.
+ * - Zero Modifier.blur() or Modifier.shadow() passes so dragging the drum is pure 120 FPS!
+ * - Placed cleanly inside Column(weight(1f)) above FloatingNavDock so the bottom gel selector NEVER overlaps.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -90,7 +85,6 @@ fun SoftboxScreen(
     }
     val glowColor by animateColorAsState(Color(preset.colorHex), label = "sb_col")
 
-    // Pure edge-to-edge OLED fullscreen Softbox illumination
     if (torch.softboxActive) {
         Box(
             modifier = Modifier
@@ -112,7 +106,7 @@ fun SoftboxScreen(
     }
 
     val click = torch.softboxClickIndex.coerceIn(0, 100)
-    val dPreset = (torch.softboxPresetIndex + 1)
+    val dPreset = torch.softboxPresetIndex + 1
     val dPower = (torch.softboxBrightness * 9f).roundToInt().coerceIn(1, 9)
     val dFine = click % 10
 
@@ -121,26 +115,23 @@ fun SoftboxScreen(
         animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
         label = "drum_scroll"
     )
-    val blurAmount by animateFloatAsState(
-        targetValue = (abs(dragVelocity) * 0.25f).coerceIn(0f, 3.2f),
-        label = "digit_blur"
+    val fineAlpha by animateFloatAsState(
+        targetValue = if (abs(dragVelocity) > 2f) 0.55f else 1f,
+        label = "fine_alpha"
     )
 
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(
-                Brush.verticalGradient(
-                    listOf(Color(0xFFECEEEF), Color(0xFFF4F5F6), Color(0xFFE7E9EC))
-                )
+                Brush.verticalGradient(listOf(Color(0xFFECEEEF), Color(0xFFF4F5F6), Color(0xFFE7E9EC)))
             )
             .statusBarsPadding()
-            .padding(horizontal = 20.dp)
-            .padding(top = 12.dp, bottom = 96.dp),
+            .padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // 1. Minimal Top Bar (× left, Softbox center, black ✓ right launches fullscreen!)
+        // 1. Top Bar (× reset left, Softbox center, black ✓ fullscreen ignite right)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -149,26 +140,20 @@ fun SoftboxScreen(
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .shadow(6.dp, CircleShape, ambientColor = Color(0x20000000))
                     .clip(CircleShape)
                     .background(Color.White)
+                    .border(1.dp, FieldTheme.Border, CircleShape)
                     .clickable { onClickIndexChange(42) },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Rounded.Close, "Reset", tint = FieldTheme.Ink, modifier = Modifier.size(18.dp))
             }
 
-            Text(
-                text = "Softbox",
-                color = FieldTheme.Ink,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 15.sp
-            )
+            Text("Softbox", color = FieldTheme.Ink, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
 
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .shadow(10.dp, CircleShape, ambientColor = Color(0x40000000))
                     .clip(CircleShape)
                     .background(FieldTheme.Ink)
                     .clickable { onToggleFullscreen(true) },
@@ -178,27 +163,22 @@ fun SoftboxScreen(
             }
         }
 
-        // 2. Giant Segmented Grinder Readout (gel . power . click) in NDot font!
+        // 2. Giant Segmented Drum Readout
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            // Subtle color gel preview indicator dot
             Box(
                 modifier = Modifier
-                    .padding(bottom = 14.dp)
+                    .padding(bottom = 10.dp)
                     .size(18.dp)
-                    .shadow(12.dp, CircleShape, ambientColor = glowColor, spotColor = glowColor)
                     .clip(CircleShape)
                     .background(glowColor)
                     .border(2.dp, Color.White, CircleShape)
             )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                SegmentedDigit("$dPreset", "gel", blurDp = 0f)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                SegmentedDigit("$dPreset", "gel", alpha = 1f)
                 DotSep()
-                SegmentedDigit("$dPower", "level", blurDp = 0f)
+                SegmentedDigit("$dPower", "level", alpha = 1f)
                 DotSep()
-                SegmentedDigit("$dFine", "click", blurDp = blurAmount)
+                SegmentedDigit("$dFine", "click", alpha = fineAlpha)
             }
             Text(
                 text = "${preset.name.uppercase()} • ${(torch.softboxBrightness * 100).roundToInt()}% OUTPUT",
@@ -206,16 +186,16 @@ fun SoftboxScreen(
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
                 letterSpacing = 1.sp,
-                modifier = Modifier.padding(top = 12.dp)
+                modifier = Modifier.padding(top = 8.dp)
             )
         }
 
-        // 3. Machined Brushed-Aluminum Rotary Cylinder Drum (Direct Reference Homage!)
+        // 3. Machined Brushed-Aluminum Rotary Cylinder Drum
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(178.dp)
+                    .height(158.dp)
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures(
                             onDragEnd = { dragVelocity = 0f; accumDrag = 0f },
@@ -238,12 +218,11 @@ fun SoftboxScreen(
                     val w = size.width
                     val cylW = w * 0.88f
                     val left = (w - cylW) / 2f
-                    val collarTop = 10.dp.toPx()
-                    val knurlH = 26.dp.toPx()
-                    val dialH = 52.dp.toPx()
+                    val collarTop = 8.dp.toPx()
+                    val knurlH = 24.dp.toPx()
+                    val dialH = 48.dp.toPx()
                     val neckTop = collarTop + knurlH + dialH
 
-                    // Outer metal cylindrical shading
                     val metalBrush = Brush.horizontalGradient(
                         colors = listOf(
                             Color(0xFF9EA4AC),
@@ -257,7 +236,6 @@ fun SoftboxScreen(
                         endX = left + cylW
                     )
 
-                    // Lower faded cylinder shaft
                     val shaftW = cylW * 0.90f
                     val shaftLeft = (w - shaftW) / 2f
                     drawRect(
@@ -269,23 +247,17 @@ fun SoftboxScreen(
                         topLeft = Offset(shaftLeft, neckTop),
                         size = Size(shaftW, size.height - neckTop)
                     )
-                    // Horizontal metal shading over shaft
                     drawRect(
                         brush = Brush.verticalGradient(
-                            colors = listOf(Color(0x55000000), Color(0x00000000)),
+                            colors = listOf(Color(0x45000000), Color(0x00000000)),
                             startY = neckTop,
-                            endY = neckTop + 16.dp.toPx()
+                            endY = neckTop + 14.dp.toPx()
                         ),
                         topLeft = Offset(shaftLeft, neckTop),
-                        size = Size(shaftW, 16.dp.toPx())
+                        size = Size(shaftW, 14.dp.toPx())
                     )
 
-                    // Knurled upper grip collar
-                    drawRect(
-                        brush = metalBrush,
-                        topLeft = Offset(left, collarTop),
-                        size = Size(cylW, knurlH)
-                    )
+                    drawRect(brush = metalBrush, topLeft = Offset(left, collarTop), size = Size(cylW, knurlH))
                     val grooveSpacing = 7.dp.toPx()
                     val scrollPx = smoothClick * 10.dp.toPx()
                     var gx = left + ((grooveSpacing - (scrollPx % grooveSpacing)) % grooveSpacing)
@@ -300,27 +272,10 @@ fun SoftboxScreen(
                         gx += grooveSpacing
                     }
 
-                    // Lower etched dial collar
-                    drawRect(
-                        brush = metalBrush,
-                        topLeft = Offset(left, collarTop + knurlH),
-                        size = Size(cylW, dialH)
-                    )
-                    // Crisp horizontal bevel seam
-                    drawLine(
-                        color = Color(0x55FFFFFF),
-                        start = Offset(left, collarTop + knurlH),
-                        end = Offset(left + cylW, collarTop + knurlH),
-                        strokeWidth = 1.2.dp.toPx()
-                    )
-                    drawLine(
-                        color = Color(0x38000000),
-                        start = Offset(left, neckTop),
-                        end = Offset(left + cylW, neckTop),
-                        strokeWidth = 1.5.dp.toPx()
-                    )
+                    drawRect(brush = metalBrush, topLeft = Offset(left, collarTop + knurlH), size = Size(cylW, dialH))
+                    drawLine(Color(0x55FFFFFF), Offset(left, collarTop + knurlH), Offset(left + cylW, collarTop + knurlH), 1.2.dp.toPx())
+                    drawLine(Color(0x38000000), Offset(left, neckTop), Offset(left + cylW, neckTop), 1.5.dp.toPx())
 
-                    // Precision engraved major & minor dial tick marks scrolling horizontally
                     val tickStep = 14.dp.toPx()
                     val baseOffset = -smoothClick * tickStep
                     val center = w / 2f
@@ -332,9 +287,9 @@ fun SoftboxScreen(
                         val isMajor = t % 10 == 0
                         val isMid = t % 5 == 0
                         val tickH = when {
-                            isMajor -> 28.dp.toPx()
-                            isMid -> 20.dp.toPx()
-                            else -> 13.dp.toPx()
+                            isMajor -> 26.dp.toPx()
+                            isMid -> 19.dp.toPx()
+                            else -> 12.dp.toPx()
                         }
                         drawLine(
                             color = Color(0xFF1A1B1E).copy(alpha = if (isMajor) alpha else alpha * 0.65f),
@@ -345,46 +300,36 @@ fun SoftboxScreen(
                         )
                     }
 
-                    // Stationary crisp black indicator needle below collar
                     drawLine(
                         color = FieldTheme.Ink,
-                        start = Offset(center, neckTop + 10.dp.toPx()),
-                        end = Offset(center, neckTop + 26.dp.toPx()),
+                        start = Offset(center, neckTop + 9.dp.toPx()),
+                        end = Offset(center, neckTop + 23.dp.toPx()),
                         strokeWidth = 3.2.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                 }
             }
 
-            // Twin tactile circular − / + step buttons
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(26.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                 StepCircle(icon = Icons.Rounded.Remove, desc = "Decrease", onClick = { onClickIndexChange(click - 1) })
                 StepCircle(icon = Icons.Rounded.Add, desc = "Increase", onClick = { onClickIndexChange(click + 1) })
             }
         }
 
-        // 4. Bottom Rounded Gel Selector Pill (Ref: "1Zpresso X-Ultra ⌄")
+        // 4. Bottom Gel Selector Pill (sits cleanly ABOVE FloatingNavDock!)
         Row(
             modifier = Modifier
-                .shadow(10.dp, RoundedCornerShape(24.dp), ambientColor = Color(0x20000000))
+                .testTag("softbox_preset_pill")
                 .clip(RoundedCornerShape(24.dp))
                 .background(Color.White)
                 .border(1.dp, FieldTheme.Border, RoundedCornerShape(24.dp))
                 .clickable { showPresets = true }
-                .padding(horizontal = 18.dp, vertical = 12.dp),
+                .padding(horizontal = 18.dp, vertical = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(Icons.Rounded.WbSunny, null, tint = FieldTheme.Ink, modifier = Modifier.size(16.dp))
-            Text(
-                text = "${preset.name} • ${preset.code}",
-                color = FieldTheme.Ink,
-                fontWeight = FontWeight.Medium,
-                fontSize = 13.sp
-            )
+            Text("${preset.name} • ${preset.code}", color = FieldTheme.Ink, fontWeight = FontWeight.Medium, fontSize = 13.sp)
             Icon(Icons.Rounded.UnfoldMore, null, tint = FieldTheme.TextMuted, modifier = Modifier.size(16.dp))
         }
     }
@@ -397,10 +342,7 @@ fun SoftboxScreen(
             containerColor = Color.White,
             dragHandle = null
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("SOFTBOX GELS", color = FieldTheme.TextMuted, fontFamily = NDotFont, fontSize = 10.sp)
                 Text("Select color temperature", color = FieldTheme.Ink, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.padding(bottom = 6.dp))
                 GestureCatalog.softboxPresets.forEachIndexed { idx, item ->
@@ -435,45 +377,30 @@ fun SoftboxScreen(
 }
 
 @Composable
-private fun SegmentedDigit(digit: String, caption: String, blurDp: Float) {
+private fun SegmentedDigit(digit: String, caption: String, alpha: Float) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = digit,
             color = FieldTheme.Ink,
             fontFamily = NDotFont,
             fontWeight = FontWeight.Bold,
-            fontSize = 54.sp,
-            modifier = Modifier
-                .blur(blurDp.dp)
-                .alpha((1f - blurDp * 0.14f).coerceIn(0.45f, 1f))
+            fontSize = 50.sp,
+            modifier = Modifier.graphicsLayer { this.alpha = alpha }
         )
-        Text(
-            text = caption,
-            color = FieldTheme.TextMuted,
-            fontFamily = FontFamily.SansSerif,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(top = 2.dp)
-        )
+        Text(caption, color = FieldTheme.TextMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 2.dp))
     }
 }
 
 @Composable
 private fun DotSep() {
-    Box(
-        modifier = Modifier
-            .padding(bottom = 16.dp)
-            .size(7.dp)
-            .clip(CircleShape)
-            .background(Color(0xFFB5B8BE))
-    )
+    Box(modifier = Modifier.padding(bottom = 14.dp).size(7.dp).clip(CircleShape).background(Color(0xFFB5B8BE)))
 }
 
 @Composable
 private fun StepCircle(icon: androidx.compose.ui.graphics.vector.ImageVector, desc: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(48.dp)
-            .shadow(10.dp, CircleShape, ambientColor = Color(0x22000000))
+            .size(46.dp)
             .clip(CircleShape)
             .background(Color.White)
             .border(1.dp, FieldTheme.Border, CircleShape)

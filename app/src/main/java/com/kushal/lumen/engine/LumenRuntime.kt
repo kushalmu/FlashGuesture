@@ -91,19 +91,10 @@ object LumenRuntime {
             GestureAction.TOGGLE -> torch.toggle(fromGesture = true)
             GestureAction.MAX_TURBO -> torch.turnOn(brightness = 1.0f, mode = TorchMode.SOLID, fromGesture = true)
             GestureAction.DIM_NIGHT -> torch.turnOn(brightness = 0.2f, mode = TorchMode.SOLID, fromGesture = true)
-            GestureAction.TOGGLE_STROBE -> {
-                if (torch.state.value.isOn && torch.state.value.mode == TorchMode.STROBE) {
-                    torch.setMode(TorchMode.SOLID)
-                } else {
-                    torch.turnOn(mode = TorchMode.STROBE, fromGesture = true)
-                }
-            }
-            GestureAction.CYCLE_MODE -> torch.cycleMode()
             GestureAction.TRIGGER_SOS -> torch.turnOn(brightness = 1.0f, mode = TorchMode.SOS, fromGesture = true)
             GestureAction.FLASH_PULSE -> torch.flashPulse(420L)
             GestureAction.BRIGHTNESS_DIAL -> Unit
             GestureAction.TURN_OFF -> torch.turnOff(fromGesture = true)
-            GestureAction.TOGGLE_SOFTBOX -> torch.setSoftboxActive(!torch.state.value.softboxActive)
         }
     }
 

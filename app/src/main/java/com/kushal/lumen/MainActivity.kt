@@ -15,6 +15,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.Composable
@@ -24,7 +25,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
@@ -85,8 +85,12 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Root shell uses a strict vertical Column(weight(1f) + NavDock) so the bottom navigation dock
+ * can NEVER overlap Ignite Flashlight, Gestures controls, or Softbox gel selectors on any device.
+ */
 @Composable
-private fun FlashGuestureRoot(
+fun FlashGuestureRoot(
     onUpdateWindowBrightness: (Float?) -> Unit
 ) {
     val torch by LumenRuntime.torchState.collectAsStateWithLifecycle()
@@ -122,78 +126,77 @@ private fun FlashGuestureRoot(
 
     val armedCount = remember(configs) { configs.values.count { it.enabled } }
 
-    Box(modifier = Modifier.fillMaxSize().background(FieldTheme.Background)) {
-        Crossfade(
-            targetState = currentTab,
-            animationSpec = tween(durationMillis = 190),
-            label = "tab_fade"
-        ) { tab ->
-            when (tab) {
-                AppTab.STAGE -> StageScreen(
-                    torch = torch,
-                    telemetry = telemetry,
-                    settings = settings,
-                    configs = configs,
-                    armedCount = armedCount,
-                    totalCount = configs.size,
-                    onToggle = { LumenRuntime.torch.toggle(fromGesture = false) },
-                    onDragChange = { bDelta, sDelta ->
-                        if (!torch.isOn && bDelta > 0.01f) {
-                            LumenRuntime.torch.turnOn(brightness = 0.25f)
-                        }
-                        LumenRuntime.torch.setBrightness(torch.brightness + bDelta)
-                        LumenRuntime.torch.setBeamSpread(torch.beamSpread + sDelta)
-                    },
-                    onModeSelect = { mode -> LumenRuntime.torch.setMode(mode) },
-                    onToggleGesture = { id ->
-                        LumenRuntime.updateGesture(id) { it.copy(enabled = !it.enabled) }
-                    },
-                    onAssignQuickSlot = { slot, id ->
-                        LumenRuntime.setQuickSlot(slot, id)
-                    },
-                    onOpenSettings = { showSettings = true }
-                )
+    Column(modifier = Modifier.fillMaxSize().background(FieldTheme.Background)) {
+        Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+            Crossfade(
+                targetState = currentTab,
+                animationSpec = tween(durationMillis = 160),
+                label = "tab_fade"
+            ) { tab ->
+                when (tab) {
+                    AppTab.STAGE -> StageScreen(
+                        torch = torch,
+                        telemetry = telemetry,
+                        settings = settings,
+                        configs = configs,
+                        armedCount = armedCount,
+                        totalCount = configs.size,
+                        onToggle = { LumenRuntime.torch.toggle(fromGesture = false) },
+                        onToggleSos = { LumenRuntime.torch.toggleSos() },
+                        onBrightnessChange = { b -> LumenRuntime.torch.setBrightness(b) },
+                        onToggleGesture = { id ->
+                            LumenRuntime.updateGesture(id) { it.copy(enabled = !it.enabled) }
+                        },
+                        onAssignQuickSlot = { slot, id ->
+                            LumenRuntime.setQuickSlot(slot, id)
+                        },
+                        onOpenSettings = { showSettings = true }
+                    )
 
-                AppTab.GESTURES -> GestureStudioScreen(
-                    configs = configs,
-                    telemetry = telemetry,
-                    onUpdateGesture = { id, fn -> LumenRuntime.updateGesture(id, fn) },
-                    onSimulateGesture = { id -> LumenRuntime.gestures.simulateGesture(id) },
-                    onRequestMicPermission = requestMic,
-                    onDisarmAll = { LumenRuntime.disarmAllGestures() }
-                )
+                    AppTab.GESTURES -> GestureStudioScreen(
+                        configs = configs,
+                        telemetry = telemetry,
+                        onUpdateGesture = { id, fn -> LumenRuntime.updateGesture(id, fn) },
+                        onSimulateGesture = { id -> LumenRuntime.gestures.simulateGesture(id) },
+                        onRequestMicPermission = requestMic,
+                        onDisarmAll = { LumenRuntime.disarmAllGestures() }
+                    )
 
-                AppTab.SOFTBOX -> SoftboxScreen(
-                    torch = torch,
-                    onClickIndexChange = { click -> LumenRuntime.torch.setSoftboxClickIndex(click) },
-                    onSelectPreset = { idx -> LumenRuntime.torch.setSoftboxPreset(idx) },
-                    onToggleFullscreen = { active -> LumenRuntime.torch.setSoftboxActive(active) }
-                )
+                    AppTab.SOFTBOX -> SoftboxScreen(
+                        torch = torch,
+                        onClickIndexChange = { click -> LumenRuntime.torch.setSoftboxClickIndex(click) },
+                        onSelectPreset = { idx -> LumenRuntime.torch.setSoftboxPreset(idx) },
+                        onToggleFullscreen = { active -> LumenRuntime.torch.setSoftboxActive(active) }
+                    )
+                }
             }
         }
 
         if (!torch.softboxActive) {
-            FloatingNavDock(
-                selected = currentTab,
-                armedCount = armedCount,
-                onSelect = { tab ->
-                    LumenRuntime.haptics.tick()
-                    currentTab = tab
-                },
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
+                    .background(if (currentTab == AppTab.SOFTBOX) Color(0xFFE7E9EC) else FieldTheme.Background)
                     .navigationBarsPadding()
-            )
+            ) {
+                FloatingNavDock(
+                    selected = currentTab,
+                    armedCount = armedCount,
+                    onSelect = { tab ->
+                        LumenRuntime.haptics.tick()
+                        currentTab = tab
+                    }
+                )
+            }
         }
+    }
 
-        if (showSettings) {
-            SettingsSheet(
-                settings = settings,
-                torch = torch,
-                onUpdateSettings = { fn -> LumenRuntime.updateSettings(fn) },
-                onDisarmAll = { LumenRuntime.disarmAllGestures() },
-                onDismiss = { showSettings = false }
-            )
-        }
+    if (showSettings) {
+        SettingsSheet(
+            settings = settings,
+            torch = torch,
+            onUpdateSettings = { fn -> LumenRuntime.updateSettings(fn) },
+            onDisarmAll = { LumenRuntime.disarmAllGestures() },
+            onDismiss = { showSettings = false }
+        )
     }
 }

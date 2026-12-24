@@ -8,7 +8,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,7 +26,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,9 +75,8 @@ import com.kushal.lumen.ui.theme.NDotFont
 import kotlin.math.roundToInt
 
 /**
- * FIELD Gesture Studio — All 25 real hardware & DSP triggers organized in crisp
- * Swiss editorial horizontal carousels with custom spring TactileSwitch controls
- * and tap-to-open "Under the Hood" math calibration sheets.
+ * FIELD Gesture Studio — Virtualized LazyRow carousels inside a strict Column
+ * so the bottom action strip NEVER overlaps FloatingNavDock and scrolling stays 120 FPS.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -87,11 +90,17 @@ fun GestureStudioScreen(
     modifier: Modifier = Modifier
 ) {
     var inspectedSpec by remember { mutableStateOf<GestureSpec?>(null) }
-    val armed = configs.values.count { it.enabled }
+    val armed = remember(configs) { configs.values.count { it.enabled } }
 
-    Box(modifier = modifier.fillMaxSize().background(FieldTheme.Background).statusBarsPadding()) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(FieldTheme.Background)
+            .statusBarsPadding()
+    ) {
         LazyColumn(
-            contentPadding = PaddingValues(top = 14.dp, bottom = 152.dp, start = 16.dp, end = 16.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 14.dp, start = 16.dp, end = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -107,7 +116,7 @@ fun GestureStudioScreen(
                             color = FieldTheme.Ink,
                             fontFamily = NDotFont,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 28.sp
+                            fontSize = 27.sp
                         )
                     }
                     Box(
@@ -127,10 +136,10 @@ fun GestureStudioScreen(
                     }
                 }
                 Text(
-                    text = "All gestures start OFF. Toggle any trigger or tap its card to inspect the physics formula.",
+                    text = "All gestures start OFF. Toggle any trigger or tap its card to calibrate.",
                     color = FieldTheme.TextSecondary,
                     fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 3.dp)
+                    modifier = Modifier.padding(top = 2.dp)
                 )
             }
 
@@ -142,16 +151,16 @@ fun GestureStudioScreen(
                             .clip(RoundedCornerShape(20.dp))
                             .background(FieldTheme.Ink)
                             .clickable { onRequestMicPermission() }
-                            .padding(14.dp),
+                            .padding(13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Box(Modifier.size(36.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                            Icon(Icons.Rounded.Mic, null, tint = FieldTheme.Ink, modifier = Modifier.size(18.dp))
+                        Box(Modifier.size(34.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Rounded.Mic, null, tint = FieldTheme.Ink, modifier = Modifier.size(17.dp))
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("ENABLE MIC DSP (6 AUDIO GESTURES)", color = Color.White, fontFamily = NDotFont, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
-                            Text("On-device only for Claps, Snap, Whistle & Clap+Wave Lock.", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp)
+                            Text("ENABLE MIC DSP (6 AUDIO GESTURES)", color = Color.White, fontFamily = NDotFont, fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                            Text("On-device only for Claps, Snap, Whistle & Clap+Wave.", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp)
                         }
                     }
                 }
@@ -167,19 +176,14 @@ fun GestureStudioScreen(
                         .clip(RoundedCornerShape(22.dp))
                         .background(FieldTheme.Surface)
                         .border(1.dp, FieldTheme.Border, RoundedCornerShape(22.dp))
-                        .padding(vertical = 13.dp)
+                        .padding(vertical = 12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "${cat.title} signal ›",
-                            color = FieldTheme.Ink,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
+                        Text("${cat.title} signal ›", color = FieldTheme.Ink, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                         Text(
                             text = "$catArmed/${list.size}",
                             color = if (catArmed > 0) FieldTheme.SignalOrange else FieldTheme.TextMuted,
@@ -189,119 +193,31 @@ fun GestureStudioScreen(
                         )
                     }
                     Spacer(Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 14.dp),
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 14.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        list.forEachIndexed { idx, spec ->
+                        itemsIndexed(list, key = { _, s -> s.id.name }) { idx, spec ->
                             val cfg = configs[spec.id] ?: GestureConfig(false, spec.defaultSensitivity, spec.defaultAction)
-                            val dark = cfg.enabled || idx % 2 == 1
-                            val bg by animateColorAsState(
-                                when {
-                                    cfg.enabled -> FieldTheme.Ink
-                                    idx % 2 == 1 -> Color(0xFF1C1C20)
-                                    else -> FieldTheme.SurfaceMuted
-                                },
-                                tween(220),
-                                label = "gc_${spec.id}"
+                            GestureSignalCard(
+                                spec = spec,
+                                cfg = cfg,
+                                darkBase = idx % 2 == 1,
+                                onToggle = { en -> onUpdateGesture(spec.id) { it.copy(enabled = en) } },
+                                onInspect = { inspectedSpec = spec }
                             )
-                            val fg = if (dark) Color.White else FieldTheme.Ink
-                            val cardScale by animateFloatAsState(
-                                if (cfg.enabled) 1.02f else 1f,
-                                spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
-                                label = "gcs_${spec.id}"
-                            )
-
-                            Column(
-                                modifier = Modifier
-                                    .width(126.dp)
-                                    .graphicsLayer {
-                                        scaleX = cardScale
-                                        scaleY = cardScale
-                                    }
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(bg)
-                                    .border(
-                                        width = if (cfg.enabled) 1.5.dp else 0.dp,
-                                        color = if (cfg.enabled) FieldTheme.SignalOrange else Color.Transparent,
-                                        shape = RoundedCornerShape(18.dp)
-                                    )
-                                    .clickable { inspectedSpec = spec }
-                                    .padding(10.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = spec.shortCode,
-                                        color = if (cfg.enabled) FieldTheme.SignalOrange else fg.copy(alpha = 0.55f),
-                                        fontFamily = NDotFont,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 9.sp
-                                    )
-                                    Text(
-                                        text = "${cfg.triggerCount}×",
-                                        color = fg.copy(alpha = 0.55f),
-                                        fontFamily = NDotFont,
-                                        fontSize = 9.sp
-                                    )
-                                }
-
-                                GestureMicroArt(
-                                    id = spec.id,
-                                    accent = fg,
-                                    active = cfg.enabled,
-                                    modifier = Modifier.size(54.dp).padding(vertical = 4.dp)
-                                )
-
-                                Text(
-                                    text = spec.name,
-                                    color = fg,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 11.sp,
-                                    lineHeight = 13.sp,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.fillMaxWidth().height(28.dp)
-                                )
-                                Spacer(Modifier.height(6.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = if (cfg.enabled) "ON" else "OFF",
-                                        color = if (cfg.enabled) FieldTheme.SignalOrange else fg.copy(alpha = 0.55f),
-                                        fontFamily = NDotFont,
-                                        fontSize = 9.sp
-                                    )
-                                    TactileSwitch(
-                                        checked = cfg.enabled,
-                                        onCheckedChange = { en -> onUpdateGesture(spec.id) { it.copy(enabled = en) } },
-                                        invertedOnDark = dark
-                                    )
-                                }
-                            }
                         }
                     }
                 }
             }
         }
 
-        // Fixed clean bottom action pill strip (positioned cleanly ABOVE the 3-tab dock!)
+        // Clean docked action strip BELOW the LazyColumn and ABOVE FloatingNavDock (ZERO overlap!)
         Row(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 86.dp),
+                .padding(horizontal = 18.dp, vertical = 6.dp)
+                .testTag("gestures_action_bar"),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             StudioPill("ALL OFF", onClick = onDisarmAll, modifier = Modifier.weight(1f))
@@ -310,7 +226,6 @@ fun GestureStudioScreen(
         }
     }
 
-    // "Under the Hood" Learning & Calibration Sheet
     inspectedSpec?.let { spec ->
         val cfg = configs[spec.id] ?: GestureConfig(false, spec.defaultSensitivity, spec.defaultAction)
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -333,7 +248,7 @@ fun GestureStudioScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(62.dp)
                             .clip(RoundedCornerShape(18.dp))
                             .background(if (cfg.enabled) FieldTheme.Ink else FieldTheme.SurfaceMuted),
                         contentAlignment = Alignment.Center
@@ -342,7 +257,7 @@ fun GestureStudioScreen(
                             id = spec.id,
                             accent = if (cfg.enabled) Color.White else FieldTheme.Ink,
                             active = true,
-                            modifier = Modifier.size(46.dp)
+                            modifier = Modifier.size(44.dp)
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -413,6 +328,109 @@ fun GestureStudioScreen(
                 }
                 Spacer(Modifier.height(10.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun GestureSignalCard(
+    spec: GestureSpec,
+    cfg: GestureConfig,
+    darkBase: Boolean,
+    onToggle: (Boolean) -> Unit,
+    onInspect: () -> Unit
+) {
+    val dark = cfg.enabled || darkBase
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) 0.94f else if (cfg.enabled) 1.02f else 1f,
+        spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
+        label = "gcs_${spec.id}"
+    )
+    val bg by animateColorAsState(
+        when {
+            cfg.enabled -> FieldTheme.Ink
+            darkBase -> Color(0xFF1C1C20)
+            else -> FieldTheme.SurfaceMuted
+        },
+        tween(200),
+        label = "gc_${spec.id}"
+    )
+    val fg = if (dark) Color.White else FieldTheme.Ink
+
+    Column(
+        modifier = Modifier
+            .width(126.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(18.dp))
+            .background(bg)
+            .border(
+                width = if (cfg.enabled) 1.5.dp else 0.dp,
+                color = if (cfg.enabled) FieldTheme.SignalOrange else Color.Transparent,
+                shape = RoundedCornerShape(18.dp)
+            )
+            .clickable(interactionSource = interaction, indication = null) { onInspect() }
+            .padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = spec.shortCode,
+                color = if (cfg.enabled) FieldTheme.SignalOrange else fg.copy(alpha = 0.55f),
+                fontFamily = NDotFont,
+                fontWeight = FontWeight.Bold,
+                fontSize = 9.sp
+            )
+            Text(
+                text = "${cfg.triggerCount}×",
+                color = fg.copy(alpha = 0.55f),
+                fontFamily = NDotFont,
+                fontSize = 9.sp
+            )
+        }
+
+        GestureMicroArt(
+            id = spec.id,
+            accent = fg,
+            active = cfg.enabled,
+            modifier = Modifier.size(50.dp).padding(vertical = 3.dp)
+        )
+
+        Text(
+            text = spec.name,
+            color = fg,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.sp,
+            lineHeight = 13.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth().height(28.dp)
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = if (cfg.enabled) "ON" else "OFF",
+                color = if (cfg.enabled) FieldTheme.SignalOrange else fg.copy(alpha = 0.55f),
+                fontFamily = NDotFont,
+                fontSize = 9.sp
+            )
+            TactileSwitch(
+                checked = cfg.enabled,
+                onCheckedChange = onToggle,
+                invertedOnDark = dark
+            )
         }
     }
 }

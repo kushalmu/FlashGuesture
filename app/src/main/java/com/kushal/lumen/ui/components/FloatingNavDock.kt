@@ -33,7 +33,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
@@ -44,8 +43,8 @@ import com.kushal.lumen.ui.theme.FieldTheme
 import com.kushal.lumen.ui.theme.NDotFont
 
 /**
- * Clean 3-tab Field navigation dock (Beam | Gestures | Softbox — X-Ray completely removed!).
- * Styled with NDot dot-matrix typography and spring-sliding ink capsule.
+ * Crisp 3-tab Field navigation dock (Beam | Gestures | Softbox).
+ * Zero expensive Modifier.shadow() calls so transitions stay locked at 120 FPS.
  */
 @Composable
 fun FloatingNavDock(
@@ -60,13 +59,12 @@ fun FloatingNavDock(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp)
-            .height(60.dp)
-            .shadow(14.dp, RoundedCornerShape(30.dp), ambientColor = Color(0x22000000))
-            .clip(RoundedCornerShape(30.dp))
-            .background(Color(0xF6FFFFFF))
-            .border(1.dp, FieldTheme.BorderStrong, RoundedCornerShape(30.dp))
-            .padding(5.dp)
+            .padding(horizontal = 18.dp, vertical = 8.dp)
+            .height(56.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(Color.White)
+            .border(1.dp, FieldTheme.BorderStrong, RoundedCornerShape(28.dp))
+            .padding(4.dp)
     ) {
         val pillWidth = maxWidth / tabs.size
         val pillOffset by animateDpAsState(
@@ -80,7 +78,7 @@ fun FloatingNavDock(
                 .offset(x = pillOffset)
                 .width(pillWidth)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(25.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(FieldTheme.Ink)
         )
 
@@ -110,7 +108,7 @@ fun FloatingNavDock(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(25.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
@@ -132,7 +130,7 @@ fun FloatingNavDock(
                             fontFamily = NDotFont,
                             fontWeight = FontWeight.Bold,
                             fontSize = 10.sp,
-                            letterSpacing = 0.5.sp
+                            letterSpacing = 0.4.sp
                         )
                     }
                 }

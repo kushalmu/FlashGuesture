@@ -34,46 +34,43 @@ jobs:
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null || true
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Build Debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Build & Test Debug APK
+        run: gradle testDebugUnitTest assembleDebug --no-daemon
 
       - name: Package versioned APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk FlashGuesture-v3.0.0.apk
-          ls -lh FlashGuesture-v3.0.0.apk
-          sha256sum FlashGuesture-v3.0.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk FlashGuesture-v3.1.0.apk
+          ls -lh FlashGuesture-v3.1.0.apk
+          sha256sum FlashGuesture-v3.1.0.apk
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FlashGuesture-v3.0.0-apk
-          path: FlashGuesture-v3.0.0.apk
+          name: FlashGuesture-v3.1.0-apk
+          path: FlashGuesture-v3.1.0.apk
 
-      - name: Publish GitHub Release v3.0.0
+      - name: Publish GitHub Release v3.1.0
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v3.0.0"
-          HASH=$(sha256sum FlashGuesture-v3.0.0.apk | awk '{print $1}')
+          TAG="v3.1.0"
+          HASH=$(sha256sum FlashGuesture-v3.1.0.apk | awk '{print $1}')
           cat <<EOF > release_notes.md
-          ## FlashGuesture v3.0.0 — Pure FIELD Design, 25 Gestures & 1Zpresso Softbox Dial
+          ## FlashGuesture v3.1.0 — Zero Overlap, 120 FPS Smooth & Focused on 25 Gestures
 
-          ### What's New
-          - **Pure FIELD Theme** (Swiss Editorial Gallery Light) with **X-Ray tab removed** for a razor-focused 3-tab dock (`Beam` | `Gestures` | `Softbox`).
-          - **NDot-Style Dot-Matrix Font** (`Doto`, SIL OFL) bundled offline across headlines, counters, badges, and buttons.
-          - **Aesthetic Dot-Matrix Torch Adaptive Logo** (works beautifully on Pixel, Nothing OS, Samsung & OnePlus launchers).
-          - **Fixed Home Screen Overlap** + **4 Fully Customizable Quick-Access Gesture Widgets** (tap card to toggle ON/OFF, tap swap icon to assign any of the 25 triggers).
-          - **Expanded to 25 Real Hardware Gestures** (all OFF by default `0/25`), adding Quad-Knock SOS, Side-Flick Mode Cycle, Table Bottle Spin, Clap+Wave Fusion Lock, Palm Hover Dim, Magnetic Case Snap, and North Compass Beacon.
-          - **Redesigned Softbox** inspired by the 1Zpresso X-Ultra brushed-aluminum rotary grinder dial with knurled collar, scrolling ticks, motion-blurred drum digits, `− / +` step buttons, and top-right `✓` fullscreen launch.
-          - **Immersive Micro-Animations + 120 FPS Optimization** — custom spring squash-and-stretch `TactileSwitch` with radiating pulse rings, iris-bloom ON/OFF shockwave, zero idle infinite animations, adaptive IMU sampling, and mic DSP auto-sleep when audio gestures are OFF.
+          ### Fixes & Upgrades
+          - **Fixed Bottom Nav Overlap on Every Screen:** Re-architected root layout into a strict vertical \`Column(weight(1f) + NavDock)\` so the dock **never** overlaps \`Ignite Flashlight\`, \`Gestures\` action pills, or the \`Softbox\` gel selector.
+          - **Butter-Smooth 120 FPS Performance:** Removed expensive \`Modifier.shadow()\` / \`Modifier.blur()\` passes, converted gesture carousels to virtualized \`LazyRow\`, and stopped continuous sensor-to-UI recompositions when idle.
+          - **Simplified Flashlight Controls:** Focused cleanly on **ON / OFF + Brightness + SOS** so all attention stays on **25 gestures** (all OFF by default \`0/25\`).
+          - **More Micro-Animations:** Iris-bloom ON/OFF shockwaves, rotating torch icon, spring-bouncing customizable quick-widgets, and rubber squash-and-stretch \`TactileSwitch\`.
 
           ### Checksum
           - **SHA-256:** \`$HASH\`
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" FlashGuesture-v3.0.0.apk --clobber
+            gh release upload "$TAG" FlashGuesture-v3.1.0.apk --clobber
             gh release edit "$TAG" --notes-file release_notes.md
           else
-            gh release create "$TAG" FlashGuesture-v3.0.0.apk --target main --title "FlashGuesture v3.0.0 — FIELD, 25 Gestures & Grinder Softbox" --notes-file release_notes.md
+            gh release create "$TAG" FlashGuesture-v3.1.0.apk --target main --title "FlashGuesture v3.1.0 — Zero Overlap & 120 FPS" --notes-file release_notes.md
           fi

@@ -626,23 +626,15 @@ class GestureEngine(
 
     private fun publishTelemetry(force: Boolean) {
         val now = System.currentTimeMillis()
-        // Throttled cleanly to ~8 Hz for UI telemetry (tilt/status) — zero frame drops!
-        if (!force && now - lastPublishMs < 120L) return
+        if (!force && now - lastPublishMs < 250L) return
         lastPublishMs = now
         val next = TelemetrySnapshot(
-            tiltRoll = (tiltRoll * 20).toInt() / 20f,
-            tiltPitch = (tiltPitch * 20).toInt() / 20f,
             proximityNear = proxNear,
-            ambientLux = lux.toInt().toFloat(),
-            magneticUt = magUt.toInt().toFloat(),
-            azimuthDeg = azimuthDeg.toInt().toFloat(),
             pocketBlocked = isPocketBlocked(),
-            audioDb = audioDb,
             micPermissionGranted = hasMicPermission(),
             micRunning = micRunning,
             lastTriggeredId = lastTriggeredId,
             lastTriggeredAtMs = lastTriggeredAtMs,
-            sensorHz = currentHz,
             engineRunning = running
         )
         if (_telemetry.value != next) {

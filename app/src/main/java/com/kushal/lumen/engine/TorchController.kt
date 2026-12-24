@@ -137,10 +137,6 @@ class TorchController(context: Context, private val haptics: HapticEngine) {
         }
     }
 
-    fun setBeamSpread(spread: Float) {
-        _state.update { it.copy(beamSpread = spread.coerceIn(0f, 1f)) }
-    }
-
     fun setWarmth(warmth: Float) {
         _state.update { it.copy(warmth = warmth.coerceIn(0f, 1f)) }
     }
@@ -150,11 +146,6 @@ class TorchController(context: Context, private val haptics: HapticEngine) {
         _state.update { it.copy(mode = mode) }
         if (mode == TorchMode.SOS) haptics.sosBurst() else haptics.detent()
         if (isOn) restartPattern()
-    }
-
-    fun setStrobeHz(hz: Float) {
-        val clamped = hz.coerceIn(1f, 20f)
-        _state.update { it.copy(strobeHz = clamped) }
     }
 
     fun flashPulse(durationMs: Long = 380L) {
@@ -207,12 +198,6 @@ class TorchController(context: Context, private val haptics: HapticEngine) {
         if (clamped % 10 == 0) haptics.detent() else haptics.tick()
     }
 
-    fun cycleMode() {
-        val modes = TorchMode.entries
-        val next = modes[(modes.indexOf(_state.value.mode) + 1) % modes.size]
-        setMode(next)
-    }
-
     private fun scheduleAutoOff() {
         autoOffJob?.cancel()
         val mins = autoOffMinutes
@@ -231,21 +216,6 @@ class TorchController(context: Context, private val haptics: HapticEngine) {
                 TorchMode.SOLID -> {
                     _state.update { it.copy(activePulseLabel = "CONTINUOUS") }
                     applyHardwareTorch(true, _state.value.brightness)
-                }
-
-                TorchMode.STROBE -> {
-                    while (isActive && _state.value.isOn && _state.value.mode == TorchMode.STROBE) {
-                        val hz = _state.value.strobeHz.coerceIn(1f, 20f)
-                        val periodMs = (1000f / hz).toLong().coerceAtLeast(50L)
-                        val onMs = (periodMs * 0.42f).toLong().coerceAtLeast(22L)
-                        val offMs = (periodMs - onMs).coerceAtLeast(25L)
-                        applyHardwareTorch(true, _state.value.brightness)
-                        _state.update { it.copy(ledActuallyLit = true, activePulseLabel = "${"%.1f".format(hz)} Hz") }
-                        delay(onMs)
-                        applyHardwareTorch(false, 0f)
-                        _state.update { it.copy(ledActuallyLit = false) }
-                        delay(offMs)
-                    }
                 }
 
                 TorchMode.SOS -> {
@@ -278,68 +248,16 @@ class TorchController(context: Context, private val haptics: HapticEngine) {
                         }
                     }
                 }
-
-                TorchMode.BREATH -> {
-                    var phase = 0.0
-                    while (isActive && _state.value.isOn && _state.value.mode == TorchMode.BREATH) {
-                        val wave = ((sin(phase) + 1.0) * 0.5).toFloat()
-                        val target = (0.12f + wave * 0.88f) * _state.value.brightness
-                        val lit = target > 0.14f
-                        applyHardwareTorch(lit, target)
-                        _state.update {
-                            it.copy(
-                                ledActuallyLit = lit,
-                                currentStrengthLevel = computeStrengthLevel(target),
-                                activePulseLabel = "${(wave * 100).roundToInt()}%"
-                            )
-                        }
-                        phase += 0.18
-                        delay(55L)
-                    }
-                }
-
-                TorchMode.CANDLE -> {
-                    while (isActive && _state.value.isOn && _state.value.mode == TorchMode.CANDLE) {
-                        val flicker = Random.nextFloat() * 0.55f + 0.45f
-                        val target = (_state.value.brightness * flicker).coerceIn(0.1f, 1.0f)
-                        applyHardwareTorch(true, target)
-                        _state.update {
-                            it.copy(
-                                ledActuallyLit = true,
-                                currentStrengthLevel = computeStrengthLevel(target),
-                                activePulseLabel = "FLAME"
-                            )
-                        }
-                        delay(Random.nextLong(65L, 175L))
-                    }
-                }
-
-                TorchMode.BEACON -> {
-                    while (isActive && _state.value.isOn && _state.value.mode == TorchMode.BEACON) {
-                        applyHardwareTorch(true, 1.0f)
-                        _state.update { it.copy(ledActuallyLit = true, activePulseLabel = "SWEEP") }
-                        delay(90L)
-                        applyHardwareTorch(false, 0f)
-                        _state.update { it.copy(ledActuallyLit = false, activePulseLabel = "WAIT") }
-                        delay(1350L)
-                    }
-                }
-
-                TorchMode.POLICE -> {
-                    while (isActive && _state.value.isOn && _state.value.mode == TorchMode.POLICE) {
-                        repeat(3) {
-                            if (!isActive) return@launch
-                            applyHardwareTorch(true, 1.0f)
-                            _state.update { it.copy(ledActuallyLit = true, activePulseLabel = "ALERT") }
-                            delay(55L)
-                            applyHardwareTorch(false, 0f)
-                            _state.update { it.copy(ledActuallyLit = false) }
-                            delay(55L)
-                        }
-                        delay(260L)
-                    }
-                }
             }
+        }
+    }
+
+    fun toggleSos() {
+        val cur = _state.value
+        if (cur.isOn && cur.mode == TorchMode.SOS) {
+            turnOff(fromGesture = false)
+        } else {
+            turnOn(brightness = 1.0f, mode = TorchMode.SOS, fromGesture = false)
         }
     }
 
