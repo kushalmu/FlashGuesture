@@ -39,46 +39,43 @@ jobs:
 
       - name: Package versioned APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk FlashGuesture-v1.0.0.apk
-          ls -lh FlashGuesture-v1.0.0.apk
-          sha256sum FlashGuesture-v1.0.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk FlashGuesture-v2.0.0.apk
+          ls -lh FlashGuesture-v2.0.0.apk
+          sha256sum FlashGuesture-v2.0.0.apk
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FlashGuesture-v1.0.0-apk
-          path: FlashGuesture-v1.0.0.apk
+          name: FlashGuesture-v2.0.0-apk
+          path: FlashGuesture-v2.0.0.apk
 
-      - name: Publish GitHub Release v1.0.0
+      - name: Publish GitHub Release v2.0.0
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v1.0.0"
-          HASH=$(sha256sum FlashGuesture-v1.0.0.apk | awk '{print $1}')
+          TAG="v2.0.0"
+          HASH=$(sha256sum FlashGuesture-v2.0.0.apk | awk '{print $1}')
           cat <<EOF > release_notes.md
-          ## FlashGuesture v1.0.0 — Installable Android APK
+          ## FlashGuesture v2.0.0 — 3 Complete Switchable UI Designs!
 
-          First release of **FlashGuesture**: an 18-gesture flashlight & real-time sensor DSP learning lab for Android (8.0+).
+          Every gesture now defaults to **OFF (`0/18`)**, and you can switch **instantly in 1 tap** between all three bespoke UI designs directly from the top bar or Settings:
+
+          - **Field** *(Editorial Light Gallery)* — Swiss alabaster canvas, blurred aura mist, floating signal cluster cards, horizontal gesture carousels, stark black pill controls.
+          - **Deck** *(Obsidian Pastel 3D)* — Pitch-black OLED stage, concentric lavender sonar rings + chevron beam, **interactive 3D fanned pastel gradient card deck**, glowing oscilloscope peak node.
+          - **Aurora** *(Tactile Porcelain Clay)* — Warm frosted cream, breathing peach-amber & sky-blue aurora clouds, **blinking matte-charcoal dual-LED pill toggle**, 2x2 frosted gesture grid.
 
           ### Install on Your Phone
-          1. Tap **FlashGuesture-v1.0.0.apk** below to download.
-          2. Open the APK and allow **"Install from this source"** if prompted.
-          3. Launch **FlashGuesture** — tap the glowing emitter, drag vertically for intensity, horizontally for cone spread, and open **Gestures** / **X-Ray** to explore all 18 triggers.
-             - *Tip:* Grant microphone access inside **Gestures** to unlock the 5 real-time acoustic DSP triggers (Double-Clap, Triple-Clap, Finger Snap, Whistle, Loud Cue).
-
-          ### Highlights
-          - **18 Gesture Triggers** across Motion/IMU, Gyroscope, Acoustic DSP (512-pt FFT), Proximity & Ambient Light, and Hardware Volume Keys + **Pocket Guard**.
-          - **iOS 18 x Teenage Engineering x Nothing OS UI** with volumetric beam cone, illuminated dot-matrix grid, 48 caustic dust motes, 60-tick rotary dial, and 18 custom live animated gesture icons.
-          - **X-Ray Lab** oscilloscope + 32-band FFT spectrum analyzer + draggable threshold line + signal decision log.
-          - **Screen Softbox** (6 calibrated color gels) + Android 13+ variable torch strength + Quick Settings Tile + Foreground Service.
+          1. Tap **FlashGuesture-v2.0.0.apk** below to download.
+          2. Open and install (updates cleanly over v1.0.0; preferences reset to `flashguesture_prefs_v2` so all 18 gestures start OFF).
+          3. Tap **FIELD | DECK | AURORA** at the top of the home screen to experience all three designs!
 
           ### Checksum
           - **SHA-256:** \`$HASH\`
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" FlashGuesture-v1.0.0.apk --clobber
+            gh release upload "$TAG" FlashGuesture-v2.0.0.apk --clobber
             gh release edit "$TAG" --notes-file release_notes.md
           else
-            gh release create "$TAG" FlashGuesture-v1.0.0.apk --target main --title "FlashGuesture v1.0.0" --notes-file release_notes.md
+            gh release create "$TAG" FlashGuesture-v2.0.0.apk --target main --title "FlashGuesture v2.0.0 — 3 Switchable UI Designs" --notes-file release_notes.md
           fi

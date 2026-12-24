@@ -40,8 +40,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kushal.lumen.data.AppSettings
+import com.kushal.lumen.data.AppSkin
 import com.kushal.lumen.data.SignalEvent
 import com.kushal.lumen.data.TelemetrySnapshot
+import com.kushal.lumen.ui.theme.LocalSkin
 import com.kushal.lumen.ui.theme.LumenColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -58,136 +60,130 @@ fun XRayLabScreen(
     onRequestMic: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val skin = LocalSkin.current
+    val scopeAccent = when (skin.skin) {
+        AppSkin.OBSIDIAN_DECK -> LumenColors.PastelLavender
+        AppSkin.PORCELAIN_AURORA -> Color(0xFFE87A3E)
+        AppSkin.EDITORIAL_FIELD -> Color(0xFF0A0A0A)
+    }
     val channels = listOf(
-        Triple("ACCEL", LumenColors.SafetyOrange, "${"%.1f".format(telemetry.linearMag)} m/s²"),
-        Triple("GYRO", LumenColors.SignalCyan, "${"%.1f".format(telemetry.gyroMag)} rad/s"),
-        Triple("AUDIO", LumenColors.SignalViolet, "${telemetry.audioDb.toInt()} dB"),
-        Triple("FFT", LumenColors.SignalEmerald, "${telemetry.dominantFreqHz.toInt()} Hz")
+        Triple("ACCEL", "${"%.2f".format(telemetry.linearMag)} m/s²", scopeAccent),
+        Triple("GYRO", "${"%.1f".format(telemetry.gyroMag)} rad/s", if (skin.isLight) Color(0xFF0284C7) else LumenColors.PastelCyan),
+        Triple("AUDIO", "${telemetry.audioDb.toInt()} dB", if (skin.isLight) Color(0xFF7C3AED) else LumenColors.PastelMint),
+        Triple("FFT", "${telemetry.dominantFreqHz.toInt()} Hz", if (skin.isLight) Color(0xFF059669) else LumenColors.PastelPeach)
     )
     val activeIdx = settings.selectedLabChannel.coerceIn(0, 3)
-    val activeColor = channels[activeIdx].second
+    val activeColor = channels[activeIdx].third
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(LumenColors.Obsidian)
+            .background(skin.background)
             .statusBarsPadding()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Header
         Column(modifier = Modifier.padding(top = 14.dp)) {
             Text(
-                text = "X-RAY LAB // 03",
-                color = LumenColors.SignalCyan,
+                text = "X-RAY LAB // ${skin.skin.label.uppercase()}",
+                color = skin.textMuted,
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
                 letterSpacing = 1.4.sp
             )
             Text(
-                text = "Live Signal Scope",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 24.sp,
-                letterSpacing = (-0.6).sp
+                text = channels[activeIdx].second,
+                color = skin.textPrimary,
+                fontWeight = FontWeight.Black,
+                fontSize = 32.sp,
+                letterSpacing = (-1).sp
             )
             Text(
-                text = "Drag the dashed threshold line vertically to see how detectors separate real gestures from noise.",
-                color = LumenColors.TextSecondary,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(top = 3.dp)
+                text = "Drag the dashed threshold line vertically inside the scope to calibrate triggers.",
+                color = skin.textSecondary,
+                fontSize = 12.sp
             )
         }
 
-        // Channel Selector
+        // Segmented Pill Channel Selector (Ref 2 right phone homage!)
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(skin.surface2)
+                .border(1.dp, skin.border, RoundedCornerShape(20.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            channels.forEachIndexed { i, (label, color, readout) ->
+            channels.forEachIndexed { i, (label, _, c) ->
                 val sel = i == activeIdx
-                Column(
+                Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (sel) color.copy(alpha = 0.16f) else LumenColors.Surface1)
-                        .border(1.dp, if (sel) color else LumenColors.BorderHairline, RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(if (sel) c else Color.Transparent)
                         .clickable {
                             if (i >= 2 && !telemetry.micPermissionGranted) onRequestMic()
                             onSelectChannel(i)
                         }
-                        .padding(horizontal = 8.dp, vertical = 9.dp)
+                        .padding(vertical = 8.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = label,
-                        color = if (sel) color else LumenColors.TextMuted,
+                        color = if (sel) (if (skin.skin == AppSkin.OBSIDIAN_DECK) Color(0xFF140D1C) else Color.White) else skin.textMuted,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 9.5.sp
-                    )
-                    Text(
-                        text = readout,
-                        color = Color.White,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 9.5.sp,
-                        maxLines = 1
+                        fontSize = 10.sp
                     )
                 }
             }
         }
 
-        // Main Oscilloscope / FFT Analyzer Canvas
+        // Silky Oscilloscope / 32-Band FFT Canvas with Peak Highlight Node!
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(220.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(Color(0xFF0A0C11))
-                .border(1.dp, activeColor.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                .height(226.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(skin.surface1)
+                .border(1.dp, skin.borderStrong, RoundedCornerShape(24.dp))
                 .pointerInput(Unit) {
-                    detectVerticalDragGestures { change, dragAmount ->
+                    detectVerticalDragGestures { change, drag ->
                         change.consume()
-                        val next = (settings.labThreshold - dragAmount / size.height).coerceIn(0.1f, 0.95f)
-                        onThresholdChange(next)
+                        onThresholdChange((settings.labThreshold - drag / size.height).coerceIn(0.1f, 0.95f))
                     }
                 }
         ) {
-            Canvas(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+            Canvas(modifier = Modifier.fillMaxSize().padding(16.dp)) {
                 val w = size.width
                 val h = size.height
-
-                // Precision scope grid
+                val gridColor = if (skin.isLight) Color(0x12000000) else Color(0x14FFFFFF)
                 for (i in 0..4) {
                     val y = h * i / 4f
-                    drawLine(Color.White.copy(alpha = 0.06f), Offset(0f, y), Offset(w, y), 1.dp.toPx())
-                }
-                for (i in 0..6) {
-                    val x = w * i / 6f
-                    drawLine(Color.White.copy(alpha = 0.05f), Offset(x, 0f), Offset(x, h), 1.dp.toPx())
+                    drawLine(gridColor, Offset(0f, y), Offset(w, y), 1.dp.toPx())
                 }
 
                 if (activeIdx == 3) {
-                    // 32-Band Animated FFT Spectrum
                     val bands = telemetry.fftBands
                     val step = w / bands.size
-                    val barW = step * 0.68f
+                    val barW = step * 0.66f
                     for (i in bands.indices) {
-                        val bh = (bands[i].coerceIn(0.02f, 1f)) * h
+                        val bh = (bands[i].coerceIn(0.03f, 1f)) * h
                         val barColor = when {
-                            i in 18..28 -> LumenColors.SignalViolet // Snap high-band zone
-                            i in 11..17 -> LumenColors.SignalEmerald // Whistle zone
+                            i in 18..28 -> if (skin.isLight) Color(0xFF7C3AED) else LumenColors.PastelLavender
+                            i in 11..17 -> if (skin.isLight) Color(0xFF059669) else LumenColors.PastelMint
                             else -> activeColor
                         }
                         drawRoundRect(
                             color = barColor,
                             topLeft = Offset(i * step + (step - barW) / 2f, h - bh),
                             size = Size(barW, bh),
-                            cornerRadius = CornerRadius(3.dp.toPx())
+                            cornerRadius = CornerRadius(4.dp.toPx())
                         )
                     }
                 } else {
-                    // Multi-frame rolling waveform
                     val data = when (activeIdx) {
                         0 -> telemetry.accelHistory
                         1 -> telemetry.gyroHistory
@@ -195,9 +191,13 @@ fun XRayLabScreen(
                     }
                     val path = Path()
                     val fillPath = Path()
+                    var peakIdx = 0
+                    var peakVal = -1f
                     data.forEachIndexed { i, v ->
+                        val cv = v.coerceIn(0f, 1f)
+                        if (cv > peakVal) { peakVal = cv; peakIdx = i }
                         val x = w * i / (data.size - 1).coerceAtLeast(1)
-                        val y = h - (v.coerceIn(0f, 1f) * h)
+                        val y = h - cv * h
                         if (i == 0) {
                             path.moveTo(x, y)
                             fillPath.moveTo(x, h)
@@ -211,84 +211,54 @@ fun XRayLabScreen(
                     fillPath.close()
                     drawPath(
                         path = fillPath,
-                        brush = Brush.verticalGradient(
-                            colors = listOf(activeColor.copy(alpha = 0.34f), Color.Transparent)
-                        )
+                        brush = Brush.verticalGradient(listOf(activeColor.copy(alpha = 0.28f), Color.Transparent))
                     )
-                    drawPath(
-                        path = path,
-                        color = activeColor,
-                        style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round)
-                    )
+                    drawPath(path, activeColor, style = Stroke(2.6.dp.toPx(), cap = StrokeCap.Round))
+
+                    // Peak highlight node (Ref 2 right phone!)
+                    val px = w * peakIdx / (data.size - 1).coerceAtLeast(1)
+                    val py = h - peakVal.coerceAtLeast(0f) * h
+                    drawCircle(activeColor.copy(alpha = 0.35f), radius = 10.dp.toPx(), center = Offset(px, py))
+                    drawCircle(skin.surface1, radius = 5.dp.toPx(), center = Offset(px, py))
+                    drawCircle(activeColor, radius = 5.dp.toPx(), center = Offset(px, py), style = Stroke(2.dp.toPx()))
                 }
 
                 // Draggable Threshold Line
-                val threshY = h - settings.labThreshold.coerceIn(0.1f, 0.95f) * h
+                val ty = h - settings.labThreshold.coerceIn(0.1f, 0.95f) * h
                 drawLine(
-                    color = Color.White.copy(alpha = 0.72f),
-                    start = Offset(0f, threshY),
-                    end = Offset(w, threshY),
-                    strokeWidth = 1.4.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f), 0f)
-                )
-                drawCircle(Color.White, radius = 4.dp.toPx(), center = Offset(w - 6.dp.toPx(), threshY))
-            }
-
-            // Corner HUD label
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(activeColor))
-                Text(
-                    text = if (activeIdx == 3) "512-PT FFT  •  GREEN=WHISTLE  •  VIOLET=SNAP"
-                    else "${channels[activeIdx].first} SCOPE  •  THR=${(settings.labThreshold * 100).toInt()}%",
-                    color = LumenColors.TextSecondary,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 8.5.sp,
-                    letterSpacing = 0.8.sp
+                    color = skin.textSecondary.copy(alpha = 0.65f),
+                    start = Offset(0f, ty),
+                    end = Offset(w, ty),
+                    strokeWidth = 1.3.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
                 )
             }
-        }
 
-        // Sensor Fusion Telemetry Grid
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LabMetric("PROXIMITY", if (telemetry.proximityNear) "NEAR" else "${"%.1f".format(telemetry.proximityCm)} cm", if (telemetry.proximityNear) LumenColors.AlertRed else LumenColors.SignalEmerald, Modifier.weight(1f))
-            LabMetric("AMBIENT LUX", "${"%.0f".format(telemetry.ambientLux)} lx", LumenColors.SignalAmber, Modifier.weight(1f))
-            LabMetric("CREST FACTOR", "${"%.1f".format(telemetry.crestFactor)}×", LumenColors.SignalViolet, Modifier.weight(1f))
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            LabMetric("HIGH BAND %", "${(telemetry.highBandRatio * 100).toInt()}%", LumenColors.SignalViolet, Modifier.weight(1f))
-            LabMetric("TONAL RATIO", "${"%.1f".format(telemetry.tonePeakRatio)}", LumenColors.SignalEmerald, Modifier.weight(1f))
-            LabMetric("Z-JERK", "${"%.0f".format(telemetry.jerkMag)}", LumenColors.SafetyOrange, Modifier.weight(1f))
-        }
-
-        // Event Diagnostic Timeline
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
             Text(
-                text = "SIGNAL DECISION LOG (${events.size})",
-                color = LumenColors.TextMuted,
+                text = if (activeIdx == 3) "512-PT FFT  •  WHISTLE / SNAP BANDS" else "THR ${(settings.labThreshold * 100).toInt()}%  •  ${telemetry.sensorHz} Hz",
+                color = skin.textMuted,
                 fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.Bold,
-                fontSize = 10.sp,
-                letterSpacing = 1.sp
+                fontSize = 8.5.sp,
+                modifier = Modifier.align(Alignment.TopStart).padding(14.dp)
             )
+        }
+
+        // Metric Summary Grid
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LabStat("PROX", if (telemetry.proximityNear) "NEAR" else "${"%.1f".format(telemetry.proximityCm)}cm", if (telemetry.proximityNear) skin.danger else skin.success, Modifier.weight(1f))
+            LabStat("LUX", "${"%.0f".format(telemetry.ambientLux)} lx", skin.textPrimary, Modifier.weight(1f))
+            LabStat("CREST", "${"%.1f".format(telemetry.crestFactor)}×", skin.textPrimary, Modifier.weight(1f))
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LabStat("HIGH BAND", "${(telemetry.highBandRatio * 100).toInt()}%", skin.textPrimary, Modifier.weight(1f))
+            LabStat("TONALITY", "${"%.1f".format(telemetry.tonePeakRatio)}", skin.textPrimary, Modifier.weight(1f))
+            LabStat("Z-JERK", "${"%.0f".format(telemetry.jerkMag)}", skin.textPrimary, Modifier.weight(1f))
+        }
+
+        Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("DECISION LOG (${events.size})", color = skin.textMuted, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 10.sp)
             if (events.isNotEmpty()) {
-                Text(
-                    text = "CLEAR",
-                    color = LumenColors.SafetyOrange,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 10.sp,
-                    modifier = Modifier.clickable { onClearEvents() }
-                )
+                Text("CLEAR", color = skin.textPrimary, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 10.sp, modifier = Modifier.clickable { onClearEvents() })
             }
         }
 
@@ -296,88 +266,56 @@ fun XRayLabScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(LumenColors.Surface1)
-                    .border(1.dp, LumenColors.BorderHairline, RoundedCornerShape(16.dp))
-                    .padding(18.dp),
-                contentAlignment = Alignment.Center
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(skin.surface1)
+                    .border(1.dp, skin.border, RoundedCornerShape(18.dp))
+                    .padding(16.dp)
             ) {
-                Text(
-                    text = "Shake, chop, clap, snap, or wave your phone to see live detection & Pocket Guard reasoning here.",
-                    color = LumenColors.TextSecondary,
-                    fontSize = 12.sp
-                )
+                Text("Arm any gesture and trigger it to inspect live detection confidence and Pocket Guard decisions here.", color = skin.textSecondary, fontSize = 12.sp)
             }
         } else {
             val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 events.take(16).forEach { ev ->
-                    val badgeColor = if (ev.accepted) LumenColors.SignalEmerald else LumenColors.AlertRed
+                    val badge = if (ev.accepted) skin.success else skin.danger
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(LumenColors.Surface1)
-                            .border(1.dp, badgeColor.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(skin.surface1)
+                            .border(1.dp, skin.border, RoundedCornerShape(16.dp))
                             .padding(11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(badgeColor.copy(alpha = 0.16f))
-                                .padding(horizontal = 7.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = ev.tag,
-                                color = badgeColor,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 9.sp
-                            )
+                        Box(modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(badge.copy(alpha = 0.16f)).padding(horizontal = 7.dp, vertical = 4.dp)) {
+                            Text(ev.tag, color = badge, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 9.sp)
                         }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(ev.title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
-                            Text(ev.detail, color = LumenColors.TextSecondary, fontFamily = FontFamily.Monospace, fontSize = 9.5.sp)
+                            Text(ev.title, color = skin.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp)
+                            Text(ev.detail, color = skin.textSecondary, fontFamily = FontFamily.Monospace, fontSize = 9.5.sp)
                         }
-                        Text(
-                            text = fmt.format(Date(ev.timestampMs)),
-                            color = LumenColors.TextMuted,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 9.sp
-                        )
+                        Text(fmt.format(Date(ev.timestampMs)), color = skin.textMuted, fontFamily = FontFamily.Monospace, fontSize = 9.sp)
                     }
                 }
             }
         }
 
-        Spacer(Modifier.height(104.dp))
+        Spacer(Modifier.height(106.dp))
     }
 }
 
 @Composable
-private fun LabMetric(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
+private fun LabStat(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    val skin = LocalSkin.current
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(LumenColors.Surface1)
-            .border(1.dp, LumenColors.BorderHairline, RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(16.dp))
+            .background(skin.surface1)
+            .border(1.dp, skin.border, RoundedCornerShape(16.dp))
             .padding(10.dp)
     ) {
-        Text(
-            text = label,
-            color = LumenColors.TextMuted,
-            fontFamily = FontFamily.Monospace,
-            fontSize = 8.5.sp
-        )
-        Text(
-            text = value,
-            color = accent,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(top = 2.dp)
-        )
+        Text(label, color = skin.textMuted, fontFamily = FontFamily.Monospace, fontSize = 8.5.sp)
+        Text(value, color = color, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
     }
 }

@@ -2,6 +2,12 @@ package com.kushal.lumen.data
 
 import androidx.compose.runtime.Immutable
 
+enum class AppSkin(val label: String, val tagline: String, val isLight: Boolean) {
+    EDITORIAL_FIELD("Field", "Swiss Gallery Light", true),
+    OBSIDIAN_DECK("Deck", "OLED Pastel 3D", false),
+    PORCELAIN_AURORA("Aurora", "Frosted Clay Glow", true)
+}
+
 enum class AppTab(val label: String, val code: String) {
     STAGE("Beam", "01"),
     GESTURES("Gestures", "02"),
@@ -179,5 +185,6 @@ data class AppSettings(
     val backgroundService: Boolean = false,
     val reduceMotion: Boolean = false,
     val labThreshold: Float = 0.62f,
-    val selectedLabChannel: Int = 0       // 0=Accel, 1=Gyro, 2=Audio, 3=FFT
+    val selectedLabChannel: Int = 0,      // 0=Accel, 1=Gyro, 2=Audio, 3=FFT
+    val skin: AppSkin = AppSkin.OBSIDIAN_DECK
 )

@@ -119,6 +119,17 @@ object LumenRuntime {
         haptics.tick()
     }
 
+    fun disarmAllGestures() {
+        val nextMap = _configs.value.mapValues { (id, cfg) ->
+            val updated = cfg.copy(enabled = false)
+            store.saveGestureConfig(id, updated)
+            updated
+        }
+        _configs.value = nextMap
+        gestures.configs = nextMap
+        haptics.detent()
+    }
+
     fun updateSettings(transform: (AppSettings) -> AppSettings) {
         val next = transform(_settings.value)
         _settings.value = next

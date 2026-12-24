@@ -3,7 +3,7 @@ package com.kushal.lumen.data
 import android.content.Context
 
 class PreferencesStore(context: Context) {
-    private val prefs = context.getSharedPreferences("lumen_prefs_v1", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("flashguesture_prefs_v2", Context.MODE_PRIVATE)
 
     fun loadGestureConfigs(): Map<GestureId, GestureConfig> {
         return GestureCatalog.all.associate { spec ->
@@ -38,7 +38,10 @@ class PreferencesStore(context: Context) {
             backgroundService = prefs.getBoolean("s_bg", false),
             reduceMotion = prefs.getBoolean("s_reduce", false),
             labThreshold = prefs.getFloat("s_thresh", 0.62f),
-            selectedLabChannel = prefs.getInt("s_chan", 0)
+            selectedLabChannel = prefs.getInt("s_chan", 0),
+            skin = runCatching {
+                AppSkin.valueOf(prefs.getString("s_skin", AppSkin.OBSIDIAN_DECK.name) ?: AppSkin.OBSIDIAN_DECK.name)
+            }.getOrDefault(AppSkin.OBSIDIAN_DECK)
         )
     }
 
@@ -52,6 +55,7 @@ class PreferencesStore(context: Context) {
             .putBoolean("s_reduce", settings.reduceMotion)
             .putFloat("s_thresh", settings.labThreshold)
             .putInt("s_chan", settings.selectedLabChannel)
+            .putString("s_skin", settings.skin.name)
             .apply()
     }
 }

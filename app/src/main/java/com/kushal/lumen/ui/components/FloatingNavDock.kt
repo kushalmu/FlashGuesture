@@ -41,13 +41,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kushal.lumen.data.AppTab
-import com.kushal.lumen.ui.theme.LumenColors
+import com.kushal.lumen.ui.theme.LocalSkin
 
 @Composable
 fun FloatingNavDock(
@@ -57,10 +58,11 @@ fun FloatingNavDock(
     onSelect: (AppTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val skin = LocalSkin.current
     val tabs = AppTab.entries
     val selectedIdx = tabs.indexOf(selected)
     val pulse by rememberInfiniteTransition(label = "dock_pulse").animateFloat(
-        initialValue = 0.35f,
+        initialValue = 0.4f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(1100), RepeatMode.Reverse),
         label = "pulse"
@@ -70,10 +72,11 @@ fun FloatingNavDock(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
-            .height(64.dp)
-            .clip(RoundedCornerShape(32.dp))
-            .background(Color(0xE8101219))
-            .border(1.dp, LumenColors.BorderBright, RoundedCornerShape(32.dp))
+            .height(62.dp)
+            .shadow(if (skin.isLight) 16.dp else 0.dp, RoundedCornerShape(31.dp), ambientColor = Color(0x28000000))
+            .clip(RoundedCornerShape(31.dp))
+            .background(skin.dockBg)
+            .border(1.dp, skin.borderStrong, RoundedCornerShape(31.dp))
             .padding(5.dp)
     ) {
         val pillWidth = maxWidth / tabs.size
@@ -83,18 +86,17 @@ fun FloatingNavDock(
             label = "pillOffset"
         )
 
-        // Sliding active hardware capsule
         Box(
             modifier = Modifier
                 .offset(x = pillOffset)
                 .width(pillWidth)
                 .fillMaxHeight()
-                .clip(RoundedCornerShape(27.dp))
-                .background(if (torchOn && selected == AppTab.STAGE) LumenColors.SafetyOrange.copy(alpha = 0.2f) else LumenColors.Surface3)
+                .clip(RoundedCornerShape(26.dp))
+                .background(if (skin.isLight) skin.dockPill else skin.accent.copy(alpha = 0.22f))
                 .border(
                     1.dp,
-                    if (torchOn && selected == AppTab.STAGE) LumenColors.SafetyOrange.copy(alpha = 0.65f) else Color.White.copy(alpha = 0.14f),
-                    RoundedCornerShape(27.dp)
+                    if (skin.isLight) Color.Transparent else skin.accent.copy(alpha = 0.55f),
+                    RoundedCornerShape(26.dp)
                 )
         )
 
@@ -106,11 +108,15 @@ fun FloatingNavDock(
             tabs.forEach { tab ->
                 val isSelected = tab == selected
                 val iconTint by animateColorAsState(
-                    if (isSelected) (if (torchOn && tab == AppTab.STAGE) LumenColors.SafetyOrange else Color.White) else LumenColors.TextMuted,
+                    when {
+                        isSelected && skin.isLight -> Color.White
+                        isSelected -> skin.accent
+                        else -> skin.textMuted
+                    },
                     label = "tint_${tab.name}"
                 )
                 val scale by animateFloatAsState(
-                    if (isSelected) 1.06f else 0.94f,
+                    if (isSelected) 1.05f else 0.94f,
                     spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
                     label = "sc_${tab.name}"
                 )
@@ -125,7 +131,7 @@ fun FloatingNavDock(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(27.dp))
+                        .clip(RoundedCornerShape(26.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
@@ -138,12 +144,7 @@ fun FloatingNavDock(
                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Box {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = tab.label,
-                                tint = iconTint,
-                                modifier = Modifier.size(18.dp)
-                            )
+                            Icon(icon, tab.label, tint = iconTint, modifier = Modifier.size(18.dp))
                             if (tab == AppTab.GESTURES && armedCount > 0) {
                                 Box(
                                     modifier = Modifier
@@ -151,7 +152,7 @@ fun FloatingNavDock(
                                         .align(Alignment.TopEnd)
                                         .offset(x = 2.dp, y = (-2).dp)
                                         .clip(CircleShape)
-                                        .background(LumenColors.SafetyOrange.copy(alpha = pulse))
+                                        .background((if (skin.isLight) Color(0xFF1E8F64) else skin.accent).copy(alpha = pulse))
                                 )
                             }
                         }
@@ -161,8 +162,8 @@ fun FloatingNavDock(
                                 color = iconTint,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 10.sp,
-                                letterSpacing = 0.8.sp
+                                fontSize = 9.5.sp,
+                                letterSpacing = 0.7.sp
                             )
                         }
                     }
