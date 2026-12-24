@@ -135,9 +135,15 @@ fun StageScreen(
     val slots = settings.quickSlots.take(4).let {
         if (it.size == 4) it else listOf(GestureId.MOTO_CHOP, GestureId.DOUBLE_CLAP, GestureId.PROXIMITY_WAVE, GestureId.MAGNET_SNAP)
     }
-    val recentSpec = telemetry.lastTriggeredId?.let { id ->
-        if (System.currentTimeMillis() - telemetry.lastTriggeredAtMs < 2200L) GestureCatalog.byId[id] else null
+    var showToast by remember { mutableStateOf(false) }
+    LaunchedEffect(telemetry.lastTriggeredAtMs) {
+        if (telemetry.lastTriggeredAtMs > 0L && System.currentTimeMillis() - telemetry.lastTriggeredAtMs < 2400L) {
+            showToast = true
+            kotlinx.coroutines.delay(2200L)
+            showToast = false
+        }
     }
+    val recentSpec = if (showToast) telemetry.lastTriggeredId?.let { GestureCatalog.byId[it] } else null
 
     Box(modifier = modifier.fillMaxSize().background(FieldTheme.Background)) {
         // Lightweight single-pass blurred aura + shockwave ring
@@ -490,7 +496,7 @@ private fun QuickGestureWidget(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         if (pressed) 0.94f else if (active) 1.02f else 1f,
-        spring(dampingRatio = 0.56f, stiffness = Spring.StiffnessMedium),
+        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessHigh),
         label = "qw_sc"
     )
     val bg by animateColorAsState(
@@ -499,7 +505,7 @@ private fun QuickGestureWidget(
             darkStyle -> Color(0xFF1A1A1E)
             else -> Color.White
         },
-        tween(220),
+        tween(150),
         label = "qw_bg"
     )
     val fg = if (active || darkStyle) Color.White else FieldTheme.Ink
@@ -509,7 +515,7 @@ private fun QuickGestureWidget(
     LaunchedEffect(active) {
         if (active) {
             pulse.snapTo(0f)
-            pulse.animateTo(1f, tween(450))
+            pulse.animateTo(1f, tween(420))
         }
     }
 
@@ -519,7 +525,7 @@ private fun QuickGestureWidget(
             scaleY = scale
         }
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(118.dp)
@@ -527,9 +533,21 @@ private fun QuickGestureWidget(
                 .background(bg)
                 .border(if (active) 1.6.dp else 1.dp, if (active) FieldTheme.SignalOrange else FieldTheme.Border, RoundedCornerShape(20.dp))
                 .clickable(interactionSource = interaction, indication = null) { onToggle() }
-                .padding(11.dp),
-            verticalArrangement = Arrangement.SpaceBetween
         ) {
+            if (pulse.value < 0.99f) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCircle(
+                        color = FieldTheme.SignalOrange.copy(alpha = (1f - pulse.value) * 0.5f),
+                        radius = 14.dp.toPx() + pulse.value * size.maxDimension * 0.7f,
+                        center = Offset(size.width * 0.2f, size.height * 0.2f),
+                        style = Stroke(width = (2.8f - pulse.value * 2f).dp.toPx())
+                    )
+                }
+            }
+            Column(
+                modifier = Modifier.fillMaxSize().padding(11.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -552,13 +570,14 @@ private fun QuickGestureWidget(
                 }
                 Box(
                     modifier = Modifier
-                        .size(24.dp)
+                        .size(34.dp)
                         .clip(CircleShape)
-                        .background(fg.copy(alpha = 0.1f))
+                        .background(fg.copy(alpha = 0.12f))
+                        .border(1.dp, fg.copy(alpha = 0.16f), CircleShape)
                         .clickable { onSwap() },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.SwapHoriz, "Change widget gesture", tint = fg, modifier = Modifier.size(13.dp))
+                    Icon(Icons.Rounded.SwapHoriz, "Change widget gesture", tint = fg, modifier = Modifier.size(16.dp))
                 }
             }
 
@@ -589,6 +608,7 @@ private fun QuickGestureWidget(
                     fontFamily = NDotFont,
                     fontSize = 10.sp
                 )
+            }
             }
         }
     }

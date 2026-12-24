@@ -39,38 +39,38 @@ jobs:
 
       - name: Package versioned APK
         run: |
-          cp app/build/outputs/apk/release/app-release.apk FlashGuesture-v3.2.0.apk
-          ls -lh FlashGuesture-v3.2.0.apk
-          sha256sum FlashGuesture-v3.2.0.apk
+          cp app/build/outputs/apk/release/app-release.apk FlashGuesture-v3.3.0.apk
+          ls -lh FlashGuesture-v3.3.0.apk
+          sha256sum FlashGuesture-v3.3.0.apk
 
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FlashGuesture-v3.2.0-apk
-          path: FlashGuesture-v3.2.0.apk
+          name: FlashGuesture-v3.3.0-apk
+          path: FlashGuesture-v3.3.0.apk
 
-      - name: Publish GitHub Release v3.2.0
+      - name: Publish GitHub Release v3.3.0
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v3.2.0"
-          HASH=$(sha256sum FlashGuesture-v3.2.0.apk | awk '{print $1}')
+          TAG="v3.3.0"
+          HASH=$(sha256sum FlashGuesture-v3.3.0.apk | awk '{print $1}')
           cat <<EOF > release_notes.md
-          ## FlashGuesture v3.2.0 — AOT 120 FPS Release, Visual Bento Gestures & Chromatic Orb Softbox
+          ## FlashGuesture v3.3.0 — Bug Fixes, Snappy Springs & Card Ripple Micro-Animations
 
-          ### What's New
-          - **True AOT + R8 Release Build:** Now compiled as an optimized, shrunk release APK (~3–5 MB instead of 19 MB) with ART AOT compilation enabled—dramatically smoother scrolling and animations.
-          - **Visual-First 25-Gesture Bento Grid:** Replaced nested carousels & text-heavy cards with a crisp 2-column visual Bento grid, category icon pills, larger **72dp animated illustrations**, and minimal text.
-          - **Visual Calibration Sheet:** Replaced paragraphs with a clean visual 3-step signal flow, 96dp live illustration, sensitivity slider, and \`TEST FIRE\`.
-          - **Chromatic Gel Orb Strip in Softbox:** Replaced the outdated text dropdown with a live spring-animated color orb selector + glowing ambient halo behind the 1Zpresso brushed-aluminum dial.
+          ### Fixes & Upgrades
+          - **Fixed Magnetometer & Proximity Sensor Registration:** Arming \`Magnetic Case Snap\`, \`North Compass Beacon\`, or \`IR Proximity Wave\` at any time now registers hardware sensors immediately.
+          - **Decoupled Softbox Drum & Chromatic Orbs:** Dragging the brushed-aluminum drum now strictly dims/brightens (\`15%–100%\`) without switching your selected color orb.
+          - **Auto-Dismissing Home Toast + Larger \`⇄\` Swap Target:** \`FIRED\` banner fades cleanly after 2.2s, and quick-slot \`⇄\` buttons are now \`34dp\` for effortless tapping.
+          - **Snappier Transitions & Expressive Card Animations:** \`80ms\` tab switching, high-stiffness spring physics, expanding orange ripple-shockwave on armed cards, and \`flashguesture_prefs_v4\` reset (`0/25` OFF).
 
           ### Checksum
           - **SHA-256:** \`$HASH\`
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" FlashGuesture-v3.2.0.apk --clobber
+            gh release upload "$TAG" FlashGuesture-v3.3.0.apk --clobber
             gh release edit "$TAG" --notes-file release_notes.md
           else
-            gh release create "$TAG" FlashGuesture-v3.2.0.apk --target main --title "FlashGuesture v3.2.0 — 120 FPS Visual Bento & Orb Softbox" --notes-file release_notes.md
+            gh release create "$TAG" FlashGuesture-v3.3.0.apk --target main --title "FlashGuesture v3.3.0 — Snappy Springs & Bug Fixes" --notes-file release_notes.md
           fi

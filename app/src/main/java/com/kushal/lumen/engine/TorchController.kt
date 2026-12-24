@@ -186,12 +186,10 @@ class TorchController(context: Context, private val haptics: HapticEngine) {
         val clamped = click.coerceIn(0, 100)
         val prev = _state.value.softboxClickIndex
         if (clamped == prev) return
-        val presetIdx = (clamped / 17).coerceIn(0, 5)
-        val brightness = 0.22f + (clamped / 100f) * 0.78f
+        val brightness = 0.15f + (clamped / 100f) * 0.85f
         _state.update {
             it.copy(
                 softboxClickIndex = clamped,
-                softboxPresetIndex = presetIdx,
                 softboxBrightness = brightness
             )
         }

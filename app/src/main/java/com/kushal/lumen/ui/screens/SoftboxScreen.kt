@@ -319,8 +319,8 @@ fun SoftboxScreen(
                 GestureCatalog.softboxPresets.forEachIndexed { idx, item ->
                     val sel = idx == torch.softboxPresetIndex
                     val orbScale by animateFloatAsState(
-                        if (sel) 1.22f else 0.92f,
-                        spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+                        if (sel) 1.24f else 0.92f,
+                        spring(dampingRatio = 0.52f, stiffness = Spring.StiffnessHigh),
                         label = "orb_$idx"
                     )
                     Box(
@@ -339,7 +339,6 @@ fun SoftboxScreen(
                             )
                             .clickable {
                                 onSelectPreset(idx)
-                                onClickIndexChange(idx * 17 + 8)
                             }
                     )
                 }

@@ -51,6 +51,7 @@ class GestureEngine(
     private var audioJob: Job? = null
     private var running = false
     private var highRateActive = false
+    private var registeredMask = -1
 
     @Volatile
     var configs: Map<GestureId, GestureConfig> = GestureCatalog.all.associate {
@@ -142,20 +143,23 @@ class GestureEngine(
     private fun reconfigureSensors() {
         val sm = sensorManager ?: return
         val wantHighRate = needsHighRateImu()
-        if (wantHighRate != highRateActive || currentHz == 0) {
+        val needMag = enabled(GestureId.MAGNET_SNAP) || enabled(GestureId.COMPASS_NORTH_LOCK)
+        val needProx = enabled(GestureId.PROXIMITY_WAVE) || enabled(GestureId.PALM_HOLD_DIM) ||
+            enabled(GestureId.CLAP_WAVE_COMBO) || enabled(GestureId.DARK_PICKUP) || pocketGuardEnabled
+        val mask = (if (wantHighRate) 1 else 0) or (if (needMag) 2 else 0) or (if (needProx) 4 else 0)
+
+        if (mask != registeredMask) {
             sm.unregisterListener(this)
             highRateActive = wantHighRate
+            registeredMask = mask
             val imuRate = if (wantHighRate) SensorManager.SENSOR_DELAY_GAME else SensorManager.SENSOR_DELAY_UI
             sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm.registerListener(this, it, imuRate) }
             if (wantHighRate) {
                 sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE)?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME) }
             }
-            val needMag = enabled(GestureId.MAGNET_SNAP) || enabled(GestureId.COMPASS_NORTH_LOCK)
             if (needMag) {
                 sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_UI) }
             }
-            val needProx = enabled(GestureId.PROXIMITY_WAVE) || enabled(GestureId.PALM_HOLD_DIM) ||
-                enabled(GestureId.CLAP_WAVE_COMBO) || enabled(GestureId.DARK_PICKUP) || pocketGuardEnabled
             if (needProx) {
                 sm.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let {
                     proxMaxRange = it.maximumRange.coerceAtLeast(1f)
@@ -179,6 +183,7 @@ class GestureEngine(
     fun stop() {
         running = false
         highRateActive = false
+        registeredMask = -1
         sensorManager?.unregisterListener(this)
         audioJob?.cancel()
         audioJob = null

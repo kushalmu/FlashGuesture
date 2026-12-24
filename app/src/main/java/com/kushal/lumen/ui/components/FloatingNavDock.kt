@@ -69,7 +69,7 @@ fun FloatingNavDock(
         val pillWidth = maxWidth / tabs.size
         val pillOffset by animateDpAsState(
             targetValue = pillWidth * selectedIdx,
-            animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow * 2.2f),
             label = "pillOffset"
         )
 
@@ -94,8 +94,8 @@ fun FloatingNavDock(
                     label = "dt_${tab.name}"
                 )
                 val scale by animateFloatAsState(
-                    if (isSelected) 1.04f else 0.95f,
-                    spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium),
+                    if (isSelected) 1.04f else 0.96f,
+                    spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessHigh),
                     label = "ds_${tab.name}"
                 )
                 val icon = when (tab) {

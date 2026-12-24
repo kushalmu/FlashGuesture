@@ -62,10 +62,8 @@ class FlashGuestureVerificationTest {
     fun softboxPresetsAreValid() {
         assertEquals(6, GestureCatalog.softboxPresets.size)
         for (click in 0..100) {
-            val presetIdx = (click / 17).coerceIn(0, 5)
-            val brightness = 0.22f + (click / 100f) * 0.78f
-            assertTrue(presetIdx in 0..5)
-            assertTrue(brightness in 0.22f..1.0f)
+            val brightness = 0.15f + (click / 100f) * 0.85f
+            assertTrue(brightness in 0.15f..1.0f)
         }
     }
 }

@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,7 +64,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -353,30 +356,33 @@ private fun BentoGestureCard(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         if (pressed) 0.94f else if (cfg.enabled) 1.015f else 1f,
-        spring(dampingRatio = 0.56f, stiffness = Spring.StiffnessMedium),
+        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessHigh),
         label = "bgc_${spec.id}"
     )
     val pop = remember { Animatable(0f) }
+    val ripple = remember { Animatable(1f) }
     LaunchedEffect(cfg.enabled) {
         if (cfg.enabled) {
             pop.snapTo(1f)
-            pop.animateTo(0f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMediumLow))
+            ripple.snapTo(0f)
+            pop.animateTo(0f, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessHigh))
+            ripple.animateTo(1f, tween(460))
         }
     }
 
     val bg by animateColorAsState(
         if (cfg.enabled) FieldTheme.Ink else FieldTheme.Surface,
-        tween(200),
+        tween(140),
         label = "bg_${spec.id}"
     )
     val fg = if (cfg.enabled) Color.White else FieldTheme.Ink
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .height(150.dp)
             .graphicsLayer {
-                val s = scale + pop.value * 0.03f
+                val s = scale + pop.value * 0.035f
                 scaleX = s
                 scaleY = s
             }
@@ -388,9 +394,24 @@ private fun BentoGestureCard(
                 shape = RoundedCornerShape(22.dp)
             )
             .clickable(interactionSource = interaction, indication = null) { onInspect() }
-            .padding(12.dp),
-        verticalArrangement = Arrangement.SpaceBetween
     ) {
+        // Expressive card ripple-shockwave when toggled ON
+        if (ripple.value < 0.99f) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val rad = 18.dp.toPx() + ripple.value * size.maxDimension * 0.72f
+                drawCircle(
+                    color = FieldTheme.SignalOrange.copy(alpha = (1f - ripple.value) * 0.55f),
+                    radius = rad,
+                    center = Offset(size.width * 0.8f, size.height * 0.16f),
+                    style = Stroke(width = (3.2f - ripple.value * 2.4f).dp.toPx())
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier.fillMaxSize().padding(12.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -443,6 +464,7 @@ private fun BentoGestureCard(
             if (cfg.triggerCount > 0) {
                 Text("${cfg.triggerCount}×", color = FieldTheme.SignalOrange, fontFamily = NDotFont, fontSize = 9.5.sp)
             }
+        }
         }
     }
 }

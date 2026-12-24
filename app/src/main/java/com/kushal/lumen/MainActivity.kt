@@ -11,8 +11,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -128,10 +131,10 @@ fun FlashGuestureRoot(
 
     Column(modifier = Modifier.fillMaxSize().background(FieldTheme.Background)) {
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-            Crossfade(
+            AnimatedContent(
                 targetState = currentTab,
-                animationSpec = tween(durationMillis = 160),
-                label = "tab_fade"
+                transitionSpec = { fadeIn(tween(80)) togetherWith fadeOut(tween(50)) },
+                label = "tab_snap"
             ) { tab ->
                 when (tab) {
                     AppTab.STAGE -> StageScreen(

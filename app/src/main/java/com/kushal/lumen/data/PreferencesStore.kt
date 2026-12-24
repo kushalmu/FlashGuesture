@@ -3,8 +3,8 @@ package com.kushal.lumen.data
 import android.content.Context
 
 class PreferencesStore(context: Context) {
-    // v3 clean store ensures all 25 gestures start OFF on fresh install or upgrade
-    private val prefs = context.getSharedPreferences("flashguesture_prefs_v3", Context.MODE_PRIVATE)
+    // v4 clean store resets all 25 gestures to OFF on v3.3.0 update
+    private val prefs = context.getSharedPreferences("flashguesture_prefs_v4", Context.MODE_PRIVATE)
 
     fun loadGestureConfigs(): Map<GestureId, GestureConfig> {
         return GestureCatalog.all.associate { spec ->
