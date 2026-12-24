@@ -1,6 +1,6 @@
 <resources>
-    <string name="app_name">LUMEN</string>
-    <string name="tile_label">LUMEN Torch</string>
+    <string name="app_name">FlashGuesture</string>
+    <string name="tile_label">FlashGuesture</string>
     <string name="notif_channel_name">Gesture Engine</string>
     <string name="notif_channel_desc">Keeps hardware motion and acoustic gesture detectors running</string>
 </resources>

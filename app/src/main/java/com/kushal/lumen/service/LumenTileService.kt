@@ -25,7 +25,7 @@ class LumenTileService : TileService() {
         val tile = qsTile ?: return
         val on = LumenRuntime.torchState.value.isOn
         tile.state = if (on) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        tile.label = if (on) "LUMEN ON" else "LUMEN Torch"
+        tile.label = if (on) "FlashGuesture ON" else "FlashGuesture"
         tile.updateTile()
     }
 }

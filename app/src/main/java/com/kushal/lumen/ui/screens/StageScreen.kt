@@ -102,12 +102,12 @@ fun StageScreen(
                                 .background(if (torch.isOn) LumenColors.SafetyOrange else Color(0xFF474E5E))
                         )
                         Text(
-                            text = "LUMEN // SYS.01",
+                            text = "FLASHGUESTURE // 01",
                             color = Color.White,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            letterSpacing = 1.6.sp
+                            fontSize = 12.sp,
+                            letterSpacing = 1.2.sp
                         )
                     }
                     Text(

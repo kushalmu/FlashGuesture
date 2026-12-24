@@ -1,4 +1,4 @@
-# LUMEN // Gesture Flashlight & Sensor Lab (v1.0)
+# FlashGuesture // Gesture Flashlight & Sensor Lab (v1.0)
 
 A precision-crafted **Native Android (Kotlin + Jetpack Compose)** flashlight application designed as a hands-on engineering playground for learning **sensor fusion, real-time audio DSP (FFT), haptics, foreground services, and high-craft procedural motion UI**.
 
@@ -6,7 +6,7 @@ A precision-crafted **Native Android (Kotlin + Jetpack Compose)** flashlight app
 
 ## Design Language
 
-LUMEN blends three iconic real-world industrial & mobile UI designs:
+FlashGuesture blends three iconic real-world industrial & mobile UI designs:
 - **Apple iOS 18 Dynamic Flashlight Beam** — spatial 2D touch manipulation directly on the beam canvas (`↕` intensity/brightness, `↔` beam cone spread from `18° SPOT` to `120° FLOOD`, tap emitter to ignite/kill).
 - **Teenage Engineering (OP-1 Field / TP-7)** — matte obsidian canvas (`#060608`), anodized dark aluminum bezels, 60-tick rotary detent dial, safety orange (`#FF5C1A`) armed LEDs, and mechanical haptic feedback (`VibrationEffect.Composition`).
 - **Nothing OS** — illuminated dot-matrix background grid that lights up radially inside the volumetric cone, crisp monospace telemetry readouts, and hardware patch-bay mode toggles.
@@ -52,7 +52,7 @@ LUMEN blends three iconic real-world industrial & mobile UI designs:
 ## Extra Android Integrations
 
 - **Android 13+ Variable Torch Brightness** (`CameraManager.turnOnTorchWithStrengthLevel`) with graceful binary fallback.
-- **Quick Settings Tile** (`LumenTileService`) to toggle LUMEN directly from the notification shade.
+- **Quick Settings Tile** (`LumenTileService`) to toggle FlashGuesture directly from the notification shade.
 - **Foreground Gesture Service** (`LumenGestureService`) for continuous screen-off listening with pause/toggle actions.
 
 ---

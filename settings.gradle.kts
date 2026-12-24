@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "LumenTorch"
+rootProject.name = "FlashGuesture"
 include(":app")

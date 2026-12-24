@@ -91,7 +91,7 @@ class LumenGestureService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_tile_lumen)
-            .setContentTitle(if (isOn) "LUMEN // BEAM ACTIVE" else "LUMEN // $armed GESTURES ARMED")
+            .setContentTitle(if (isOn) "FlashGuesture // BEAM ACTIVE" else "FlashGuesture // $armed GESTURES ARMED")
             .setContentText("Motion & acoustic detectors standing by")
             .setContentIntent(openIntent)
             .setOngoing(true)

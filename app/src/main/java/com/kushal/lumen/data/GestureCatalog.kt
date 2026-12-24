@@ -276,7 +276,7 @@ object GestureCatalog {
             defaultAction = GestureAction.TOGGLE,
             defaultEnabled = true,
             defaultSensitivity = 0.65f,
-            howItWorks = "Intercepts two consecutive hardware volume key down events within 360ms inside LUMEN and maps them straight to a tactile torch toggle with zero visual hunting.",
+            howItWorks = "Intercepts two consecutive hardware volume key down events within 360ms inside FlashGuesture and maps them straight to a tactile torch toggle with zero visual hunting.",
             mathFormula = "Δt(KEY_VOL_DOWN[n], KEY_VOL_DOWN[n-1]) ≤ 360ms",
             falsePositiveGuard = "Single slow press behaves cleanly or steps brightness in Stage mode.",
             difficultyTag = "TACTILE"
