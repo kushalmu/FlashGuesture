@@ -39,43 +39,41 @@ jobs:
 
       - name: Package versioned APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk FlashGuesture-v2.0.0.apk
-          ls -lh FlashGuesture-v2.0.0.apk
-          sha256sum FlashGuesture-v2.0.0.apk
+          cp app/build/outputs/apk/debug/app-debug.apk FlashGuesture-v3.0.0.apk
+          ls -lh FlashGuesture-v3.0.0.apk
+          sha256sum FlashGuesture-v3.0.0.apk
 
       - name: Upload Debug APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FlashGuesture-v2.0.0-apk
-          path: FlashGuesture-v2.0.0.apk
+          name: FlashGuesture-v3.0.0-apk
+          path: FlashGuesture-v3.0.0.apk
 
-      - name: Publish GitHub Release v2.0.0
+      - name: Publish GitHub Release v3.0.0
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v2.0.0"
-          HASH=$(sha256sum FlashGuesture-v2.0.0.apk | awk '{print $1}')
+          TAG="v3.0.0"
+          HASH=$(sha256sum FlashGuesture-v3.0.0.apk | awk '{print $1}')
           cat <<EOF > release_notes.md
-          ## FlashGuesture v2.0.0 — 3 Complete Switchable UI Designs!
+          ## FlashGuesture v3.0.0 — Pure FIELD Design, 25 Gestures & 1Zpresso Softbox Dial
 
-          Every gesture now defaults to **OFF (`0/18`)**, and you can switch **instantly in 1 tap** between all three bespoke UI designs directly from the top bar or Settings:
-
-          - **Field** *(Editorial Light Gallery)* — Swiss alabaster canvas, blurred aura mist, floating signal cluster cards, horizontal gesture carousels, stark black pill controls.
-          - **Deck** *(Obsidian Pastel 3D)* — Pitch-black OLED stage, concentric lavender sonar rings + chevron beam, **interactive 3D fanned pastel gradient card deck**, glowing oscilloscope peak node.
-          - **Aurora** *(Tactile Porcelain Clay)* — Warm frosted cream, breathing peach-amber & sky-blue aurora clouds, **blinking matte-charcoal dual-LED pill toggle**, 2x2 frosted gesture grid.
-
-          ### Install on Your Phone
-          1. Tap **FlashGuesture-v2.0.0.apk** below to download.
-          2. Open and install (updates cleanly over v1.0.0; preferences reset to `flashguesture_prefs_v2` so all 18 gestures start OFF).
-          3. Tap **FIELD | DECK | AURORA** at the top of the home screen to experience all three designs!
+          ### What's New
+          - **Pure FIELD Theme** (Swiss Editorial Gallery Light) with **X-Ray tab removed** for a razor-focused 3-tab dock (`Beam` | `Gestures` | `Softbox`).
+          - **NDot-Style Dot-Matrix Font** (`Doto`, SIL OFL) bundled offline across headlines, counters, badges, and buttons.
+          - **Aesthetic Dot-Matrix Torch Adaptive Logo** (works beautifully on Pixel, Nothing OS, Samsung & OnePlus launchers).
+          - **Fixed Home Screen Overlap** + **4 Fully Customizable Quick-Access Gesture Widgets** (tap card to toggle ON/OFF, tap swap icon to assign any of the 25 triggers).
+          - **Expanded to 25 Real Hardware Gestures** (all OFF by default `0/25`), adding Quad-Knock SOS, Side-Flick Mode Cycle, Table Bottle Spin, Clap+Wave Fusion Lock, Palm Hover Dim, Magnetic Case Snap, and North Compass Beacon.
+          - **Redesigned Softbox** inspired by the 1Zpresso X-Ultra brushed-aluminum rotary grinder dial with knurled collar, scrolling ticks, motion-blurred drum digits, `− / +` step buttons, and top-right `✓` fullscreen launch.
+          - **Immersive Micro-Animations + 120 FPS Optimization** — custom spring squash-and-stretch `TactileSwitch` with radiating pulse rings, iris-bloom ON/OFF shockwave, zero idle infinite animations, adaptive IMU sampling, and mic DSP auto-sleep when audio gestures are OFF.
 
           ### Checksum
           - **SHA-256:** \`$HASH\`
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" FlashGuesture-v2.0.0.apk --clobber
+            gh release upload "$TAG" FlashGuesture-v3.0.0.apk --clobber
             gh release edit "$TAG" --notes-file release_notes.md
           else
-            gh release create "$TAG" FlashGuesture-v2.0.0.apk --target main --title "FlashGuesture v2.0.0 — 3 Switchable UI Designs" --notes-file release_notes.md
+            gh release create "$TAG" FlashGuesture-v3.0.0.apk --target main --title "FlashGuesture v3.0.0 — FIELD, 25 Gestures & Grinder Softbox" --notes-file release_notes.md
           fi

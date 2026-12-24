@@ -191,6 +191,28 @@ class TorchController(context: Context, private val haptics: HapticEngine) {
         _state.update { it.copy(softboxBrightness = value.coerceIn(0.1f, 1f)) }
     }
 
+    fun setSoftboxClickIndex(click: Int) {
+        val clamped = click.coerceIn(0, 100)
+        val prev = _state.value.softboxClickIndex
+        if (clamped == prev) return
+        val presetIdx = (clamped / 17).coerceIn(0, 5)
+        val brightness = 0.22f + (clamped / 100f) * 0.78f
+        _state.update {
+            it.copy(
+                softboxClickIndex = clamped,
+                softboxPresetIndex = presetIdx,
+                softboxBrightness = brightness
+            )
+        }
+        if (clamped % 10 == 0) haptics.detent() else haptics.tick()
+    }
+
+    fun cycleMode() {
+        val modes = TorchMode.entries
+        val next = modes[(modes.indexOf(_state.value.mode) + 1) % modes.size]
+        setMode(next)
+    }
+
     private fun scheduleAutoOff() {
         autoOffJob?.cancel()
         val mins = autoOffMinutes

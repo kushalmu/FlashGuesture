@@ -37,8 +37,7 @@ import com.kushal.lumen.ui.screens.GestureStudioScreen
 import com.kushal.lumen.ui.screens.SettingsSheet
 import com.kushal.lumen.ui.screens.SoftboxScreen
 import com.kushal.lumen.ui.screens.StageScreen
-import com.kushal.lumen.ui.screens.XRayLabScreen
-import com.kushal.lumen.ui.theme.LocalSkin
+import com.kushal.lumen.ui.theme.FieldTheme
 import com.kushal.lumen.ui.theme.LumenTheme
 
 class MainActivity : ComponentActivity() {
@@ -46,19 +45,16 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         LumenRuntime.init(applicationContext)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.auto(Color.Transparent.toArgb(), Color.Transparent.toArgb()),
-            navigationBarStyle = SystemBarStyle.auto(Color.Transparent.toArgb(), Color.Transparent.toArgb())
+            statusBarStyle = SystemBarStyle.light(Color.Transparent.toArgb(), Color.Transparent.toArgb()),
+            navigationBarStyle = SystemBarStyle.light(Color.Transparent.toArgb(), Color.Transparent.toArgb())
         )
         setContent {
-            val settings by LumenRuntime.settings.collectAsStateWithLifecycle()
-            // Flip status/navigation bar icon brightness automatically to match Light vs OLED skin
-            LaunchedEffect(settings.skin.isLight) {
-                val controller = WindowInsetsControllerCompat(window, window.decorView)
-                controller.isAppearanceLightStatusBars = settings.skin.isLight
-                controller.isAppearanceLightNavigationBars = settings.skin.isLight
-            }
-            LumenTheme(skin = settings.skin) {
-                LumenRootScreen(
+            val controller = WindowInsetsControllerCompat(window, window.decorView)
+            controller.isAppearanceLightStatusBars = true
+            controller.isAppearanceLightNavigationBars = true
+
+            LumenTheme {
+                FlashGuestureRoot(
                     onUpdateWindowBrightness = { override ->
                         val lp = window.attributes
                         lp.screenBrightness = override ?: WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
@@ -90,14 +86,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun LumenRootScreen(
+private fun FlashGuestureRoot(
     onUpdateWindowBrightness: (Float?) -> Unit
 ) {
-    val skin = LocalSkin.current
     val torch by LumenRuntime.torchState.collectAsStateWithLifecycle()
     val telemetry by LumenRuntime.telemetry.collectAsStateWithLifecycle()
     val configs by LumenRuntime.configs.collectAsStateWithLifecycle()
-    val events by LumenRuntime.events.collectAsStateWithLifecycle()
     val settings by LumenRuntime.settings.collectAsStateWithLifecycle()
 
     var currentTab by remember { mutableStateOf(AppTab.STAGE) }
@@ -126,12 +120,12 @@ private fun LumenRootScreen(
         onDispose { onUpdateWindowBrightness(null) }
     }
 
-    val armedCount = configs.values.count { it.enabled }
+    val armedCount = remember(configs) { configs.values.count { it.enabled } }
 
-    Box(modifier = Modifier.fillMaxSize().background(skin.background)) {
+    Box(modifier = Modifier.fillMaxSize().background(FieldTheme.Background)) {
         Crossfade(
             targetState = currentTab,
-            animationSpec = tween(durationMillis = 220),
+            animationSpec = tween(durationMillis = 190),
             label = "tab_fade"
         ) { tab ->
             when (tab) {
@@ -151,15 +145,11 @@ private fun LumenRootScreen(
                         LumenRuntime.torch.setBeamSpread(torch.beamSpread + sDelta)
                     },
                     onModeSelect = { mode -> LumenRuntime.torch.setMode(mode) },
-                    onWarmthChange = { w -> LumenRuntime.torch.setWarmth(w) },
-                    onStrobeHzChange = { hz -> LumenRuntime.torch.setStrobeHz(hz) },
-                    onSelectSkin = { next ->
-                        LumenRuntime.haptics.detent()
-                        LumenRuntime.updateSettings { it.copy(skin = next) }
+                    onToggleGesture = { id ->
+                        LumenRuntime.updateGesture(id) { it.copy(enabled = !it.enabled) }
                     },
-                    onNavigateTab = { next ->
-                        LumenRuntime.haptics.tick()
-                        currentTab = next
+                    onAssignQuickSlot = { slot, id ->
+                        LumenRuntime.setQuickSlot(slot, id)
                     },
                     onOpenSettings = { showSettings = true }
                 )
@@ -173,20 +163,10 @@ private fun LumenRootScreen(
                     onDisarmAll = { LumenRuntime.disarmAllGestures() }
                 )
 
-                AppTab.LAB -> XRayLabScreen(
-                    telemetry = telemetry,
-                    events = events,
-                    settings = settings,
-                    onSelectChannel = { ch -> LumenRuntime.updateSettings { it.copy(selectedLabChannel = ch) } },
-                    onThresholdChange = { th -> LumenRuntime.updateSettings { it.copy(labThreshold = th) } },
-                    onClearEvents = { LumenRuntime.gestures.clearEvents() },
-                    onRequestMic = requestMic
-                )
-
                 AppTab.SOFTBOX -> SoftboxScreen(
                     torch = torch,
+                    onClickIndexChange = { click -> LumenRuntime.torch.setSoftboxClickIndex(click) },
                     onSelectPreset = { idx -> LumenRuntime.torch.setSoftboxPreset(idx) },
-                    onBrightnessChange = { b -> LumenRuntime.torch.setSoftboxBrightness(b) },
                     onToggleFullscreen = { active -> LumenRuntime.torch.setSoftboxActive(active) }
                 )
             }
@@ -196,7 +176,6 @@ private fun LumenRootScreen(
             FloatingNavDock(
                 selected = currentTab,
                 armedCount = armedCount,
-                torchOn = torch.isOn,
                 onSelect = { tab ->
                     LumenRuntime.haptics.tick()
                     currentTab = tab
@@ -212,6 +191,7 @@ private fun LumenRootScreen(
                 settings = settings,
                 torch = torch,
                 onUpdateSettings = { fn -> LumenRuntime.updateSettings(fn) },
+                onDisarmAll = { LumenRuntime.disarmAllGestures() },
                 onDismiss = { showSettings = false }
             )
         }

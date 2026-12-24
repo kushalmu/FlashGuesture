@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -28,9 +26,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kushal.lumen.data.AppSettings
-import com.kushal.lumen.data.AppSkin
 import com.kushal.lumen.data.TorchState
-import com.kushal.lumen.ui.theme.LocalSkin
+import com.kushal.lumen.ui.components.TactileSwitch
+import com.kushal.lumen.ui.theme.FieldTheme
+import com.kushal.lumen.ui.theme.NDotFont
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -38,94 +37,51 @@ fun SettingsSheet(
     settings: AppSettings,
     torch: TorchState,
     onUpdateSettings: ((AppSettings) -> AppSettings) -> Unit,
+    onDisarmAll: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val skin = LocalSkin.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = skin.surface1,
+        containerColor = FieldTheme.Surface,
         dragHandle = null
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             Column {
-                Text("SYSTEM // CONFIG", color = skin.textMuted, fontFamily = FontFamily.Monospace, fontSize = 10.sp, letterSpacing = 1.4.sp)
-                Text("Theme & Safety Guard", color = skin.textPrimary, fontWeight = FontWeight.Bold, fontSize = 21.sp)
+                Text("SYSTEM // CONFIG", color = FieldTheme.SignalOrange, fontFamily = NDotFont, fontSize = 10.sp)
+                Text("Safety & Hardware", color = FieldTheme.Ink, fontWeight = FontWeight.Bold, fontSize = 21.sp)
             }
 
-            // Full 3-Skin Picker
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(skin.surface2)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text("INTERFACE THEME (3 DESIGNS)", color = skin.textMuted, fontFamily = FontFamily.Monospace, fontSize = 9.5.sp)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AppSkin.entries.forEach { option ->
-                        val sel = settings.skin == option
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (sel) skin.ctaBg else skin.surface1)
-                                .border(1.dp, if (sel) skin.ctaBg else skin.border, RoundedCornerShape(12.dp))
-                                .clickable { onUpdateSettings { it.copy(skin = option) } }
-                                .padding(horizontal = 8.dp, vertical = 10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = option.label,
-                                color = if (sel) skin.ctaText else skin.textPrimary,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
-                            )
-                            Text(
-                                text = if (option.isLight) "Light" else "OLED",
-                                color = if (sel) skin.ctaText.copy(alpha = 0.72f) else skin.textMuted,
-                                fontSize = 9.5.sp
-                            )
-                        }
-                    }
-                }
-            }
-
-            SkinToggleRow(
+            FieldSettingRow(
                 title = "Pocket Guard Fusion",
-                subtitle = "Blocks accidental triggers when proximity=NEAR and lux < 5",
+                subtitle = "Suppresses triggers when proximity=NEAR and lux < 5",
                 checked = settings.pocketGuard,
                 onChange = { v -> onUpdateSettings { it.copy(pocketGuard = v) } }
             )
 
-            SkinToggleRow(
+            FieldSettingRow(
                 title = "Mechanical Haptics",
-                subtitle = "Hardware-style detent clicks for dials, toggles & gesture hits",
+                subtitle = "Crisp dial clicks, switch detents & gesture pulse",
                 checked = settings.hapticsEnabled,
                 onChange = { v -> onUpdateSettings { it.copy(hapticsEnabled = v) } }
             )
 
-            SkinToggleRow(
-                title = "Background Service (Screen Off)",
-                subtitle = "Foreground service keeps armed gestures alive with screen off",
+            FieldSettingRow(
+                title = "Background Service",
+                subtitle = "Keeps armed gestures listening with screen off",
                 checked = settings.backgroundService,
                 onChange = { v -> onUpdateSettings { it.copy(backgroundService = v) } }
             )
 
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(skin.surface2)
-                    .padding(12.dp),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(FieldTheme.Background).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("AUTO-SHUTOFF TIMER", color = skin.textMuted, fontFamily = FontFamily.Monospace, fontSize = 9.5.sp)
+                Text("AUTO-SHUTOFF TIMER", color = FieldTheme.TextMuted, fontFamily = NDotFont, fontSize = 9.5.sp)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(0 to "OFF", 1 to "1m", 5 to "5m", 15 to "15m", 30 to "30m").forEach { (mins, label) ->
                         val sel = settings.autoOffMinutes == mins
@@ -133,15 +89,16 @@ fun SettingsSheet(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(if (sel) skin.ctaBg else skin.surface1)
+                                .background(if (sel) FieldTheme.Ink else FieldTheme.Surface)
+                                .border(1.dp, if (sel) FieldTheme.Ink else FieldTheme.Border, RoundedCornerShape(10.dp))
                                 .clickable { onUpdateSettings { it.copy(autoOffMinutes = mins) } }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = label,
-                                color = if (sel) skin.ctaText else skin.textSecondary,
-                                fontFamily = FontFamily.Monospace,
+                                color = if (sel) Color.White else FieldTheme.TextSecondary,
+                                fontFamily = NDotFont,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 10.sp
                             )
@@ -150,55 +107,54 @@ fun SettingsSheet(
                 }
             }
 
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(skin.surface2)
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(FieldTheme.Background)
+                    .border(1.dp, FieldTheme.Border, RoundedCornerShape(14.dp))
+                    .clickable { onDisarmAll() }
+                    .padding(vertical = 11.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Text("HARDWARE", color = skin.textMuted, fontFamily = FontFamily.Monospace, fontSize = 9.sp)
-                Text("Flash LED: ${if (torch.hasHardwareFlash) "DETECTED" else "SIMULATED"}", color = skin.textPrimary, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp)
-                Text("API 33+ Brightness Levels: ${if (torch.supportsVariableBrightness) "${torch.maxStrengthLevel}" else "BINARY"}", color = skin.textSecondary, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp)
+                Text("DISARM ALL 25 GESTURES", color = FieldTheme.AlertRed, fontFamily = NDotFont, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
             }
 
-            Spacer(Modifier.height(10.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(FieldTheme.Ink).padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text("HARDWARE", color = FieldTheme.SignalOrange, fontFamily = NDotFont, fontSize = 9.sp)
+                Text("LED Flash: ${if (torch.hasHardwareFlash) "DETECTED" else "SIMULATED"}", color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp)
+                Text("API 33+ Brightness Levels: ${if (torch.supportsVariableBrightness) "${torch.maxStrengthLevel}" else "BINARY"}", color = Color.White.copy(alpha = 0.75f), fontFamily = FontFamily.Monospace, fontSize = 10.5.sp)
+            }
+
+            Spacer(Modifier.height(8.dp))
         }
     }
 }
 
 @Composable
-private fun SkinToggleRow(
+private fun FieldSettingRow(
     title: String,
     subtitle: String,
     checked: Boolean,
     onChange: (Boolean) -> Unit
 ) {
-    val skin = LocalSkin.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(skin.surface2)
-            .border(1.dp, if (checked) skin.borderStrong else Color.Transparent, RoundedCornerShape(16.dp))
+            .background(FieldTheme.Background)
+            .border(1.dp, if (checked) FieldTheme.BorderStrong else FieldTheme.Border, RoundedCornerShape(16.dp))
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(title, color = skin.textPrimary, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-            Text(subtitle, color = skin.textSecondary, fontSize = 11.sp, lineHeight = 15.sp)
+            Text(title, color = FieldTheme.Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
+            Text(subtitle, color = FieldTheme.TextSecondary, fontSize = 11.sp, lineHeight = 14.5.sp)
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = skin.ctaText,
-                checkedTrackColor = skin.ctaBg,
-                uncheckedTrackColor = skin.surface3,
-                uncheckedBorderColor = Color.Transparent
-            )
-        )
+        TactileSwitch(checked = checked, onCheckedChange = onChange)
     }
 }

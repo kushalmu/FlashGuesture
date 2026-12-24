@@ -8,7 +8,6 @@ import com.kushal.lumen.data.GestureAction
 import com.kushal.lumen.data.GestureConfig
 import com.kushal.lumen.data.GestureId
 import com.kushal.lumen.data.PreferencesStore
-import com.kushal.lumen.data.SignalEvent
 import com.kushal.lumen.data.TelemetrySnapshot
 import com.kushal.lumen.data.TorchMode
 import com.kushal.lumen.data.TorchState
@@ -19,8 +18,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 /**
- * Shared singleton runtime keeping MainActivity, the Quick Settings Tile,
- * and the Foreground Gesture Service synchronized around a single source of truth.
+ * Shared singleton runtime keeping MainActivity, Quick Settings Tile,
+ * and Foreground Gesture Service perfectly synchronized.
  */
 object LumenRuntime {
     @Volatile private var initialized = false
@@ -41,7 +40,6 @@ object LumenRuntime {
 
     val torchState: StateFlow<TorchState> get() = torch.state
     val telemetry: StateFlow<TelemetrySnapshot> get() = gestures.telemetry
-    val events: StateFlow<List<SignalEvent>> get() = gestures.events
 
     fun init(context: Context) {
         if (initialized) return
@@ -67,9 +65,8 @@ object LumenRuntime {
                 },
                 isTorchOn = { torch.state.value.isOn }
             )
-            gestures.configs = loadedConfigs
             gestures.pocketGuardEnabled = loadedSettings.pocketGuard
-            gestures.labThreshold = loadedSettings.labThreshold
+            gestures.configs = loadedConfigs
             initialized = true
         }
     }
@@ -81,7 +78,6 @@ object LumenRuntime {
         gestures.configs = _configs.value
         store.saveGestureConfig(id, updated)
 
-        // Special directional handling for Sky Pitch Flick
         if (id == GestureId.SKY_FLICK) {
             if (detail.contains("DOWN")) {
                 torch.turnOn(brightness = 0.2f, mode = TorchMode.SOLID, fromGesture = true)
@@ -102,6 +98,7 @@ object LumenRuntime {
                     torch.turnOn(mode = TorchMode.STROBE, fromGesture = true)
                 }
             }
+            GestureAction.CYCLE_MODE -> torch.cycleMode()
             GestureAction.TRIGGER_SOS -> torch.turnOn(brightness = 1.0f, mode = TorchMode.SOS, fromGesture = true)
             GestureAction.FLASH_PULSE -> torch.flashPulse(420L)
             GestureAction.BRIGHTNESS_DIAL -> Unit
@@ -117,6 +114,15 @@ object LumenRuntime {
         gestures.configs = _configs.value
         store.saveGestureConfig(id, next)
         haptics.tick()
+    }
+
+    fun setQuickSlot(slotIndex: Int, gestureId: GestureId) {
+        val idx = slotIndex.coerceIn(0, 3)
+        val cur = _settings.value.quickSlots.toMutableList()
+        while (cur.size < 4) cur.add(GestureId.MOTO_CHOP)
+        cur[idx] = gestureId
+        updateSettings { it.copy(quickSlots = cur) }
+        haptics.detent()
     }
 
     fun disarmAllGestures() {
@@ -136,7 +142,6 @@ object LumenRuntime {
         haptics.enabled = next.hapticsEnabled
         torch.autoOffMinutes = next.autoOffMinutes
         gestures.pocketGuardEnabled = next.pocketGuard
-        gestures.labThreshold = next.labThreshold
         store.saveSettings(next)
 
         val svcIntent = Intent(appContext, LumenGestureService::class.java)

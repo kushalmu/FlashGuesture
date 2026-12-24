@@ -1,0 +1,39 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Sculpted Swiss dot-matrix torch beam emblem (safe inside 66dp adaptive zone) -->
+    <!-- Upper fanned dot-matrix beam cone -->
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.22" android:pathData="M36,34a2.3,2.3 0 1,0 4.6,0a2.3,2.3 0 1,0 -4.6,0z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.34" android:pathData="M44,34a2.4,2.4 0 1,0 4.8,0a2.4,2.4 0 1,0 -4.8,0z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.46" android:pathData="M51.6,34a2.4,2.4 0 1,0 4.8,0a2.4,2.4 0 1,0 -4.8,0z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.34" android:pathData="M59.2,34a2.4,2.4 0 1,0 4.8,0a2.4,2.4 0 1,0 -4.8,0z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.22" android:pathData="M67.4,34a2.3,2.3 0 1,0 4.6,0a2.3,2.3 0 1,0 -4.6,0z" />
+
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.48" android:pathData="M40.5,42a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.72" android:pathData="M48,42a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.72" android:pathData="M54.8,42a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.48" android:pathData="M62.5,42a2.5,2.5 0 1,0 5,0a2.5,2.5 0 1,0 -5,0z" />
+
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.82" android:pathData="M44.5,50a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.98" android:pathData="M51.4,50a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0z" />
+    <path android:fillColor="#FFFFFF" android:fillAlpha="0.82" android:pathData="M58.3,50a2.6,2.6 0 1,0 5.2,0a2.6,2.6 0 1,0 -5.2,0z" />
+
+    <!-- Crisp luminous LED emitter pill core -->
+    <path
+        android:fillColor="#F7F7F5"
+        android:pathData="M44,58h20a4.5,4.5 0 0,1 0,9h-20a4.5,4.5 0 0,1 0,-9z" />
+    <!-- Signature precision orange/amber hardware status dot -->
+    <path
+        android:fillColor="#FF5C1A"
+        android:pathData="M54,71.5a3.2,3.2 0 1,0 0,6.4a3.2,3.2 0 1,0 0,-6.4z" />
+
+    <!-- Subtle optical crosshair ticks framing the emblem -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeAlpha="0.32"
+        android:strokeWidth="1.4"
+        android:strokeLineCap="round"
+        android:pathData="M28,54h5M75,54h5M54,23v4M54,82v4" />
+</vector>
