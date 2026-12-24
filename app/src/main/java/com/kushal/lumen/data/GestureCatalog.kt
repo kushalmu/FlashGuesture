@@ -1,0 +1,296 @@
+package com.kushal.lumen.data
+
+object GestureCatalog {
+    val all: List<GestureSpec> = listOf(
+        // ==================== MOTION & IMU (5) ====================
+        GestureSpec(
+            id = GestureId.MOTO_CHOP,
+            name = "Moto Double-Chop",
+            shortCode = "CHP",
+            category = GestureCategory.MOTION,
+            sensorLabel = "ACCEL + GYRO",
+            tagline = "Two sharp karate-chop swings",
+            defaultAction = GestureAction.TOGGLE,
+            defaultEnabled = true,
+            defaultSensitivity = 0.58f,
+            howItWorks = "Pairs lateral X-axis linear acceleration spikes with quick alternating roll impulses. Because walking rarely alternates signs in 220-550ms while chopping, this stays remarkably accurate.",
+            mathFormula = "|aₓ| > T_a  ∧  sign(aₓ[n]) ≠ sign(aₓ[n-1])  ∧  150 < Δt < 650ms",
+            falsePositiveGuard = "Pocket Guard + gyro sign reversal rejects straight drops and jogging.",
+            difficultyTag = "CLASSIC"
+        ),
+        GestureSpec(
+            id = GestureId.DOUBLE_SHAKE,
+            name = "Rapid Double-Shake",
+            shortCode = "SHK",
+            category = GestureCategory.MOTION,
+            sensorLabel = "LINEAR ACCEL",
+            tagline = "Two crisp side-to-side shakes",
+            defaultAction = GestureAction.TOGGLE,
+            defaultEnabled = true,
+            defaultSensitivity = 0.55f,
+            howItWorks = "Removes Earth's 9.81 m/s² gravity using a high-pass filter, computes the 3D vector magnitude, and counts two distinct peaks inside a sliding refractory window.",
+            mathFormula = "g = α·g + (1-α)·a  →  |a - g| > T  (2 peaks in 180–650ms)",
+            falsePositiveGuard = "120ms debounce per peak stops a single hard bump from counting twice.",
+            difficultyTag = "BEGINNER"
+        ),
+        GestureSpec(
+            id = GestureId.TRIPLE_SHAKE_SOS,
+            name = "Triple-Shake SOS",
+            shortCode = "SOS",
+            category = GestureCategory.MOTION,
+            sensorLabel = "LINEAR ACCEL",
+            tagline = "Three hard bursts trigger distress Morse",
+            defaultAction = GestureAction.TRIGGER_SOS,
+            defaultEnabled = true,
+            defaultSensitivity = 0.50f,
+            howItWorks = "Extends the peak counter to three high-energy peaks within 1.15s. Immediately overrides normal lighting to transmit the international Morse SOS pattern (... --- ...).",
+            mathFormula = "peaks(|a_lin| > 1.25·T) ≥ 3  within  Δt ≤ 1150ms",
+            falsePositiveGuard = "Higher energy floor prevents accidental activation during normal shakes.",
+            difficultyTag = "SAFETY"
+        ),
+        GestureSpec(
+            id = GestureId.DOUBLE_KNOCK,
+            name = "Back Double-Knock",
+            shortCode = "KNK",
+            category = GestureCategory.MOTION,
+            sensorLabel = "ACCEL Z-JERK",
+            tagline = "Tap the back glass twice sharply",
+            defaultAction = GestureAction.FLASH_PULSE,
+            defaultEnabled = true,
+            defaultSensitivity = 0.62f,
+            howItWorks = "Measures jerk — the rate of change of Z-axis acceleration (da_z/dt). Finger taps on glass produce needle-sharp jerk spikes while normal hand motion stays smooth.",
+            mathFormula = "J_z = (a_z[n] - a_z[n-1]) / Δt  →  2 spikes in 110–480ms",
+            falsePositiveGuard = "Rejects wide low-frequency swings by requiring high jerk / low magnitude ratio.",
+            difficultyTag = "DSP"
+        ),
+        GestureSpec(
+            id = GestureId.FREE_FALL_CATCH,
+            name = "Drop & Catch Pulse",
+            shortCode = "DRP",
+            category = GestureCategory.MOTION,
+            sensorLabel = "ACCEL MAG",
+            tagline = "Toss slightly and catch for a flare",
+            defaultAction = GestureAction.MAX_TURBO,
+            defaultEnabled = false,
+            defaultSensitivity = 0.50f,
+            howItWorks = "In free fall, the accelerometer reads near 0 m/s² (weightlessness). Detecting a 70–320ms low-G window immediately followed by a soft catch impact fires a bright beacon flare.",
+            mathFormula = "|a| < 3.0 m/s² for [70..320]ms  →  |a| > 13.5 m/s²",
+            falsePositiveGuard = "Optional gesture (off by default) with strict catch-window timeout.",
+            difficultyTag = "PHYSICS"
+        ),
+
+        // ==================== GYROSCOPE (4) ====================
+        GestureSpec(
+            id = GestureId.WRIST_TWIST,
+            name = "Wrist Twist Toggle",
+            shortCode = "TWS",
+            category = GestureCategory.GYRO,
+            sensorLabel = "GYROSCOPE Y",
+            tagline = "Quick flick-turn your wrist back & forth",
+            defaultAction = GestureAction.TOGGLE,
+            defaultEnabled = true,
+            defaultSensitivity = 0.58f,
+            howItWorks = "Tracks angular velocity ω_y around the phone's long axis. A rapid clockwise roll immediately reversed counter-clockwise mirrors twisting a physical flashlight barrel.",
+            mathFormula = "ω_y > +T_ω  then  ω_y < -T_ω  within  450ms",
+            falsePositiveGuard = "Pure rotation check ignores linear bumps and pocket jostling.",
+            difficultyTag = "TACTILE"
+        ),
+        GestureSpec(
+            id = GestureId.ROTARY_DIMMER,
+            name = "Rotary Dimmer Dial",
+            shortCode = "DIM",
+            category = GestureCategory.GYRO,
+            sensorLabel = "GYRO + TILT",
+            tagline = "Twist slowly while lit to dim smoothly",
+            defaultAction = GestureAction.BRIGHTNESS_DIAL,
+            defaultEnabled = true,
+            defaultSensitivity = 0.52f,
+            howItWorks = "Integrates slow sustained angular velocity ω_z (roll while pointing forward) into a continuous brightness scalar, emitting mechanical detent haptics every 10% step.",
+            mathFormula = "B[n] = clamp(B[n-1] + k · ω_y · Δt, 0.08, 1.0)",
+            falsePositiveGuard = "Only active when torch is ON and angular speed stays inside dial band.",
+            difficultyTag = "ANALOG"
+        ),
+        GestureSpec(
+            id = GestureId.SKY_FLICK,
+            name = "Sky Pitch Flick",
+            shortCode = "SKY",
+            category = GestureCategory.GYRO,
+            sensorLabel = "GYROSCOPE X",
+            tagline = "Flick nose up for Turbo, down for Night",
+            defaultAction = GestureAction.MAX_TURBO,
+            defaultEnabled = true,
+            defaultSensitivity = 0.56f,
+            howItWorks = "Differentiates fast pitch flicks along the horizontal X-axis. Flicking upward engages Max Turbo flood; flicking sharply downward drops to gentle 20% Night mode.",
+            mathFormula = "ω_x > +T_p ⇒ Turbo   |   ω_x < -T_p ⇒ Night Dim",
+            falsePositiveGuard = "900ms cooldown prevents double-firing on the wrist recovery rebound.",
+            difficultyTag = "INTUITIVE"
+        ),
+        GestureSpec(
+            id = GestureId.BARREL_ROLL,
+            name = "Barrel Roll Strobe",
+            shortCode = "BRL",
+            category = GestureCategory.GYRO,
+            sensorLabel = "GYRO INTEGRAL",
+            tagline = "Roll phone 270°+ to fire strobe mode",
+            defaultAction = GestureAction.TOGGLE_STROBE,
+            defaultEnabled = false,
+            defaultSensitivity = 0.52f,
+            howItWorks = "Integrates angular velocity over time (∫ω_y dt) to measure total rotation angle. Completing roughly a full twist decays stale drift automatically via leaky integration.",
+            mathFormula = "θ = Σ(ω_y · Δt) · 0.985  →  |θ| > 260°",
+            falsePositiveGuard = "Leaky decay clears partial turns so slow daily handling never accumulates.",
+            difficultyTag = "MATH"
+        ),
+
+        // ==================== ACOUSTIC DSP (5) ====================
+        GestureSpec(
+            id = GestureId.DOUBLE_CLAP,
+            name = "Double-Clap",
+            shortCode = "CLP",
+            category = GestureCategory.ACOUSTIC,
+            sensorLabel = "MIC RMS DSP",
+            tagline = "Two sharp claps from across the room",
+            defaultAction = GestureAction.TOGGLE,
+            defaultEnabled = true,
+            defaultSensitivity = 0.60f,
+            howItWorks = "Tracks an adaptive ambient noise floor using an exponential moving average (EMA). Two rapid high-crest-factor bursts spaced 180–680ms apart flip the light.",
+            mathFormula = "RMS > k·floor  ∧  peak/RMS > 3.2  (2 bursts in 180–680ms)",
+            falsePositiveGuard = "Crest-factor check rejects steady music, TV dialogue, and fan noise.",
+            difficultyTag = "CLASSIC"
+        ),
+        GestureSpec(
+            id = GestureId.TRIPLE_CLAP_TURBO,
+            name = "Triple-Clap Turbo",
+            shortCode = "3CP",
+            category = GestureCategory.ACOUSTIC,
+            sensorLabel = "MIC RMS DSP",
+            tagline = "Three quick claps lock 100% power",
+            defaultAction = GestureAction.MAX_TURBO,
+            defaultEnabled = true,
+            defaultSensitivity = 0.58f,
+            howItWorks = "Matches a triplet cadence of sharp acoustic transients inside 1.25s. Elevates the torch straight to maximum hardware strength with solid flood mode.",
+            mathFormula = "transients(crest > 3.1) ≥ 3  within  Δt ≤ 1250ms",
+            falsePositiveGuard = "Adaptive noise floor automatically raises threshold in loud rooms.",
+            difficultyTag = "DSP"
+        ),
+        GestureSpec(
+            id = GestureId.FINGER_SNAP,
+            name = "Crisp Finger Snap",
+            shortCode = "SNP",
+            category = GestureCategory.ACOUSTIC,
+            sensorLabel = "MIC FFT 2-6kHz",
+            tagline = "Single sharp snap with high-freq energy",
+            defaultAction = GestureAction.FLASH_PULSE,
+            defaultEnabled = true,
+            defaultSensitivity = 0.55f,
+            howItWorks = "Runs a 512-point Cooley-Tukey FFT on every audio frame and measures the ratio of energy in 2.2–6.5 kHz to total energy. Finger snaps concentrate sharply in that upper band.",
+            mathFormula = "E(2.2..6.5kHz) / E_total > 0.58  ∧  crest > 3.5",
+            falsePositiveGuard = "Ignores low-end door slams, desk thuds, and bass-heavy music beats.",
+            difficultyTag = "FFT"
+        ),
+        GestureSpec(
+            id = GestureId.WHISTLE_TONE,
+            name = "Sustained Whistle",
+            shortCode = "WSL",
+            category = GestureCategory.ACOUSTIC,
+            sensorLabel = "MIC FFT PITCH",
+            tagline = "Hold a pure 1.1–3.2 kHz whistle",
+            defaultAction = GestureAction.TOGGLE,
+            defaultEnabled = true,
+            defaultSensitivity = 0.56f,
+            howItWorks = "Looks for a single dominant frequency bin inside the human whistle band (1.1–3.2 kHz) carrying far more power than neighboring bins, held steadily for ~280ms.",
+            mathFormula = "max(FFT[1.1..3.2k]) / mean(FFT) > T_tonal  for ≥ 280ms",
+            falsePositiveGuard = "Broadband noise like claps or wind has low tonality and is ignored.",
+            difficultyTag = "SPECTRAL"
+        ),
+        GestureSpec(
+            id = GestureId.VOICE_BURST,
+            name = "Loud Shout / Cue",
+            shortCode = "VOC",
+            category = GestureCategory.ACOUSTIC,
+            sensorLabel = "MIC ENVELOPE",
+            tagline = "Short loud cue spikes past noise floor",
+            defaultAction = GestureAction.TOGGLE_STROBE,
+            defaultEnabled = false,
+            defaultSensitivity = 0.48f,
+            howItWorks = "Measures a sustained broadband energy surge lasting 180–550ms well above the dynamic room baseline — handy when hands are completely full or gloved.",
+            mathFormula = "RMS > 5.5·EMA_floor  sustained  180–550ms",
+            falsePositiveGuard = "Disabled by default so conversations or concerts never misfire.",
+            difficultyTag = "HANDS-FREE"
+        ),
+
+        // ==================== PROXIMITY & LUX (3) ====================
+        GestureSpec(
+            id = GestureId.FLIP_FACE_DOWN,
+            name = "Flip Face-Down Kill",
+            shortCode = "FLP",
+            category = GestureCategory.ENVIRONMENT,
+            sensorLabel = "GRAVITY Z",
+            tagline = "Set screen-down to kill light immediately",
+            defaultAction = GestureAction.TURN_OFF,
+            defaultEnabled = true,
+            defaultSensitivity = 0.60f,
+            howItWorks = "Reads the Z-axis gravity projection. When the phone lies face-down (a_z < -8.2 m/s²) steadily for 350ms, hysteresis confirms the posture and kills the beam.",
+            mathFormula = "a_z < -8.2 m/s²  held ≥ 350ms  ⇒  Force Off",
+            falsePositiveGuard = "350ms dwell time stops brief tilted checks from shutting off your light.",
+            difficultyTag = "POSTURE"
+        ),
+        GestureSpec(
+            id = GestureId.PROXIMITY_WAVE,
+            name = "IR Proximity Wave",
+            shortCode = "WAV",
+            category = GestureCategory.ENVIRONMENT,
+            sensorLabel = "PROXIMITY IR",
+            tagline = "Wave hand across top bezel twice",
+            defaultAction = GestureAction.TOGGLE,
+            defaultEnabled = true,
+            defaultSensitivity = 0.65f,
+            howItWorks = "Counts two NEAR → FAR transitions from the infrared proximity sensor inside 1.2s. Completely touchless — works in total darkness with wet or messy hands.",
+            mathFormula = "2× (NEAR → FAR) edges  within  Δt ≤ 1200ms",
+            falsePositiveGuard = "Staying covered (pocket/ear) produces zero FAR edge, so it won't trigger.",
+            difficultyTag = "TOUCHLESS"
+        ),
+        GestureSpec(
+            id = GestureId.DARK_PICKUP,
+            name = "Dark Room Pick-Up",
+            shortCode = "LUX",
+            category = GestureCategory.ENVIRONMENT,
+            sensorLabel = "LUX + PROX + IMU",
+            tagline = "Auto night-light when lifted in the dark",
+            defaultAction = GestureAction.DIM_NIGHT,
+            defaultEnabled = true,
+            defaultSensitivity = 0.55f,
+            howItWorks = "Classic multi-sensor fusion: requires ambient light below 10 lux, proximity CLEAR (not in a pocket), and a fresh upward tilt impulse from resting flat.",
+            mathFormula = "Lux < 10  ∧  PROX = FAR  ∧  |Δtilt| > 22°  ⇒  20% Beam",
+            falsePositiveGuard = "Three-sensor AND gate guarantees it only wakes when you lift it in the dark.",
+            difficultyTag = "FUSION"
+        ),
+
+        // ==================== HARDWARE & TOUCH (1) ====================
+        GestureSpec(
+            id = GestureId.VOLUME_DOUBLE_CLICK,
+            name = "Volume Double-Tap",
+            shortCode = "VOL",
+            category = GestureCategory.HARDWARE,
+            sensorLabel = "HARDWARE KEY",
+            tagline = "Double-tap Vol Up/Down inside app",
+            defaultAction = GestureAction.TOGGLE,
+            defaultEnabled = true,
+            defaultSensitivity = 0.65f,
+            howItWorks = "Intercepts two consecutive hardware volume key down events within 360ms inside LUMEN and maps them straight to a tactile torch toggle with zero visual hunting.",
+            mathFormula = "Δt(KEY_VOL_DOWN[n], KEY_VOL_DOWN[n-1]) ≤ 360ms",
+            falsePositiveGuard = "Single slow press behaves cleanly or steps brightness in Stage mode.",
+            difficultyTag = "TACTILE"
+        )
+    )
+
+    val byId: Map<GestureId, GestureSpec> = all.associateBy { it.id }
+
+    val softboxPresets: List<SoftboxPreset> = listOf(
+        SoftboxPreset("Daylight", "5600K", 0xFFF8FAFF, "Neutral studio fill light"),
+        SoftboxPreset("Tungsten", "2700K", 0xFFFFC169, "Warm cozy bedside glow"),
+        SoftboxPreset("Night Red", "660nm", 0xFFE62020, "Preserves dark-adapted vision"),
+        SoftboxPreset("Cyber Amber", "3400K", 0xFFFF7A18, "Teenage Engineering warmth"),
+        SoftboxPreset("Cyan Studio", "COOL", 0xFF38D4FF, "Creative photography rim"),
+        SoftboxPreset("Emerald Calm", "530nm", 0xFF22E58B, "Low-glare map reading")
+    )
+}
