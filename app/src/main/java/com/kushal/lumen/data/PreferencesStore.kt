@@ -1,9 +1,10 @@
 package com.kushal.lumen.data
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 
 class PreferencesStore(context: Context) {
-    // v4 clean store resets all 25 gestures to OFF on v3.3.0 update
     private val prefs = context.getSharedPreferences("flashguesture_prefs_v4", Context.MODE_PRIVATE)
 
     fun loadGestureConfigs(): Map<GestureId, GestureConfig> {
@@ -30,16 +31,64 @@ class PreferencesStore(context: Context) {
             .apply()
     }
 
+    fun loadCustomGestures(): List<CustomGesture> {
+        val raw = prefs.getString("custom_gestures_json", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val tplArr = o.getJSONArray("tpl")
+                    val pathArr = o.getJSONArray("path")
+                    add(
+                        CustomGesture(
+                            id = o.getString("id"),
+                            name = o.getString("name"),
+                            template = FloatArray(tplArr.length()) { tplArr.getDouble(it).toFloat() },
+                            pathPreview = FloatArray(pathArr.length()) { pathArr.getDouble(it).toFloat() },
+                            minEnergy = o.optDouble("energy", 1.5).toFloat(),
+                            enabled = o.optBoolean("enabled", false),
+                            sensitivity = o.optDouble("sens", 0.6).toFloat(),
+                            action = runCatching { GestureAction.valueOf(o.getString("action")) }.getOrDefault(GestureAction.TOGGLE),
+                            triggerCount = o.optInt("count", 0)
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveCustomGestures(list: List<CustomGesture>) {
+        val arr = JSONArray()
+        list.forEach { g ->
+            val tplArr = JSONArray().apply { g.template.forEach { put(it.toDouble()) } }
+            val pathArr = JSONArray().apply { g.pathPreview.forEach { put(it.toDouble()) } }
+            arr.put(
+                JSONObject().apply {
+                    put("id", g.id)
+                    put("name", g.name)
+                    put("tpl", tplArr)
+                    put("path", pathArr)
+                    put("energy", g.minEnergy.toDouble())
+                    put("enabled", g.enabled)
+                    put("sens", g.sensitivity.toDouble())
+                    put("action", g.action.name)
+                    put("count", g.triggerCount)
+                }
+            )
+        }
+        prefs.edit().putString("custom_gestures_json", arr.toString()).apply()
+    }
+
     fun loadSettings(): AppSettings {
         val defaults = listOf(
-            GestureId.MOTO_CHOP,
-            GestureId.DOUBLE_CLAP,
-            GestureId.PROXIMITY_WAVE,
-            GestureId.MAGNET_SNAP
+            "B:${GestureId.MOTO_CHOP.name}",
+            "B:${GestureId.DOUBLE_CLAP.name}",
+            "B:${GestureId.PROXIMITY_WAVE.name}",
+            "B:${GestureId.MAGNET_SNAP.name}"
         )
         val slots = (0..3).map { i ->
-            val saved = prefs.getString("slot_$i", defaults[i].name) ?: defaults[i].name
-            runCatching { GestureId.valueOf(saved) }.getOrDefault(defaults[i])
+            prefs.getString("slot_v4_$i", defaults[i]) ?: defaults[i]
         }
         return AppSettings(
             pocketGuard = prefs.getBoolean("s_pocket", true),
@@ -56,8 +105,8 @@ class PreferencesStore(context: Context) {
             .putBoolean("s_haptics", settings.hapticsEnabled)
             .putInt("s_autooff", settings.autoOffMinutes)
             .putBoolean("s_bg", settings.backgroundService)
-        settings.quickSlots.take(4).forEachIndexed { idx, id ->
-            editor.putString("slot_$idx", id.name)
+        settings.quickSlots.take(4).forEachIndexed { idx, key ->
+            editor.putString("slot_v4_$idx", key)
         }
         editor.apply()
     }

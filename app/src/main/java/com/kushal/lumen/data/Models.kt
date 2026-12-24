@@ -82,6 +82,42 @@ data class GestureSpec(
 )
 
 @Immutable
+data class CustomGesture(
+    val id: String,
+    val name: String,
+    val template: FloatArray,      // 32 averaged normalized linear-accel + gyro frames (64 floats: 32 mag + 32 gyro)
+    val pathPreview: FloatArray,   // 32 x/y normalized points (64 floats) for crisp vector icon rendering
+    val minEnergy: Float,          // energy gate so resting phone never matches
+    val enabled: Boolean = false,
+    val sensitivity: Float = 0.60f,
+    val action: GestureAction = GestureAction.TOGGLE,
+    val triggerCount: Int = 0
+) {
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is CustomGesture) return false
+        return id == other.id &&
+            name == other.name &&
+            enabled == other.enabled &&
+            sensitivity == other.sensitivity &&
+            action == other.action &&
+            triggerCount == other.triggerCount &&
+            minEnergy == other.minEnergy &&
+            template.contentEquals(other.template) &&
+            pathPreview.contentEquals(other.pathPreview)
+    }
+
+    override fun hashCode(): Int {
+        var r = id.hashCode()
+        r = 31 * r + enabled.hashCode()
+        r = 31 * r + sensitivity.hashCode()
+        r = 31 * r + action.hashCode()
+        r = 31 * r + triggerCount
+        return r
+    }
+}
+
+@Immutable
 data class GestureConfig(
     val enabled: Boolean,
     val sensitivity: Float,
@@ -124,6 +160,8 @@ data class TelemetrySnapshot(
     val micPermissionGranted: Boolean = false,
     val micRunning: Boolean = false,
     val lastTriggeredId: GestureId? = null,
+    val lastTriggeredCustomId: String? = null,
+    val lastTriggeredName: String? = null,
     val lastTriggeredAtMs: Long = 0L,
     val engineRunning: Boolean = false
 )
@@ -134,10 +172,10 @@ data class AppSettings(
     val hapticsEnabled: Boolean = true,
     val autoOffMinutes: Int = 0,
     val backgroundService: Boolean = false,
-    val quickSlots: List<GestureId> = listOf(
-        GestureId.MOTO_CHOP,
-        GestureId.DOUBLE_CLAP,
-        GestureId.PROXIMITY_WAVE,
-        GestureId.MAGNET_SNAP
+    val quickSlots: List<String> = listOf(
+        "B:${GestureId.MOTO_CHOP.name}",
+        "B:${GestureId.DOUBLE_CLAP.name}",
+        "B:${GestureId.PROXIMITY_WAVE.name}",
+        "B:${GestureId.MAGNET_SNAP.name}"
     )
 )

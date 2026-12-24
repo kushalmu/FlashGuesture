@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kushal.lumen.data.AppTab
+import com.kushal.lumen.data.GestureId
 import com.kushal.lumen.engine.LumenRuntime
 import com.kushal.lumen.ui.components.FloatingNavDock
 import com.kushal.lumen.ui.screens.GestureStudioScreen
@@ -99,6 +100,7 @@ fun FlashGuestureRoot(
     val torch by LumenRuntime.torchState.collectAsStateWithLifecycle()
     val telemetry by LumenRuntime.telemetry.collectAsStateWithLifecycle()
     val configs by LumenRuntime.configs.collectAsStateWithLifecycle()
+    val customGestures by LumenRuntime.customGestures.collectAsStateWithLifecycle()
     val settings by LumenRuntime.settings.collectAsStateWithLifecycle()
 
     var currentTab by remember { mutableStateOf(AppTab.STAGE) }
@@ -127,7 +129,9 @@ fun FlashGuestureRoot(
         onDispose { onUpdateWindowBrightness(null) }
     }
 
-    val armedCount = remember(configs) { configs.values.count { it.enabled } }
+    val armedCount = remember(configs, customGestures) {
+        configs.values.count { it.enabled } + customGestures.count { it.enabled }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(FieldTheme.Background)) {
         Box(modifier = Modifier.weight(1f).fillMaxSize()) {
@@ -142,25 +146,37 @@ fun FlashGuestureRoot(
                         telemetry = telemetry,
                         settings = settings,
                         configs = configs,
+                        customGestures = customGestures,
                         armedCount = armedCount,
-                        totalCount = configs.size,
+                        totalCount = configs.size + customGestures.size,
                         onToggle = { LumenRuntime.torch.toggle(fromGesture = false) },
                         onToggleSos = { LumenRuntime.torch.toggleSos() },
                         onBrightnessChange = { b -> LumenRuntime.torch.setBrightness(b) },
-                        onToggleGesture = { id ->
-                            LumenRuntime.updateGesture(id) { it.copy(enabled = !it.enabled) }
+                        onToggleSlot = { key ->
+                            if (key.startsWith("C:")) {
+                                val cid = key.removePrefix("C:")
+                                LumenRuntime.updateCustomGesture(cid) { it.copy(enabled = !it.enabled) }
+                            } else {
+                                val gid = runCatching { GestureId.valueOf(key.removePrefix("B:")) }.getOrDefault(GestureId.MOTO_CHOP)
+                                LumenRuntime.updateGesture(gid) { it.copy(enabled = !it.enabled) }
+                            }
                         },
-                        onAssignQuickSlot = { slot, id ->
-                            LumenRuntime.setQuickSlot(slot, id)
+                        onAssignQuickSlot = { slot, key ->
+                            LumenRuntime.setQuickSlot(slot, key)
                         },
                         onOpenSettings = { showSettings = true }
                     )
 
                     AppTab.GESTURES -> GestureStudioScreen(
                         configs = configs,
+                        customGestures = customGestures,
                         telemetry = telemetry,
                         onUpdateGesture = { id, fn -> LumenRuntime.updateGesture(id, fn) },
                         onSimulateGesture = { id -> LumenRuntime.gestures.simulateGesture(id) },
+                        onSaveCustomGesture = { cg -> LumenRuntime.addCustomGesture(cg) },
+                        onUpdateCustomGesture = { cid, fn -> LumenRuntime.updateCustomGesture(cid, fn) },
+                        onDeleteCustomGesture = { cid -> LumenRuntime.deleteCustomGesture(cid) },
+                        onSimulateCustomGesture = { cid -> LumenRuntime.gestures.simulateCustomGesture(cid) },
                         onRequestMicPermission = requestMic,
                         onDisarmAll = { LumenRuntime.disarmAllGestures() }
                     )

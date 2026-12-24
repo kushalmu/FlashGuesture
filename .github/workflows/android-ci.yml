@@ -39,35 +39,37 @@ jobs:
 
       - name: Package versioned APK
         run: |
-          cp app/build/outputs/apk/release/app-release.apk FlashGuesture-v3.3.1.apk
-          ls -lh FlashGuesture-v3.3.1.apk
-          sha256sum FlashGuesture-v3.3.1.apk
+          cp app/build/outputs/apk/release/app-release.apk FlashGuesture-v4.0.0.apk
+          ls -lh FlashGuesture-v4.0.0.apk
+          sha256sum FlashGuesture-v4.0.0.apk
 
       - name: Upload Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: FlashGuesture-v3.3.1-apk
-          path: FlashGuesture-v3.3.1.apk
+          name: FlashGuesture-v4.0.0-apk
+          path: FlashGuesture-v4.0.0.apk
 
-      - name: Publish GitHub Release v3.3.1
+      - name: Publish GitHub Release v4.0.0
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v3.3.1"
-          HASH=$(sha256sum FlashGuesture-v3.3.1.apk | awk '{print $1}')
+          TAG="v4.0.0"
+          HASH=$(sha256sum FlashGuesture-v4.0.0.apk | awk '{print $1}')
           cat <<EOF > release_notes.md
-          ## FlashGuesture v3.3.1 — Smooth Softbox Rotary Drum Fix
+          ## FlashGuesture v4.0.0 — Unlimited 3-Take Custom Gesture Recorder
 
-          ### Fix
-          - **Fixed Softbox Knob Scroll Bug:** Replaced the stale \`click\` capture inside \`pointerInput(Unit)\` with \`rememberUpdatedState(click)\` + DPI-aware \`10.dp\` step sizing so dragging the brushed-aluminum drum scrolls smoothly across all \`0–100\` clicks.
+          ### What's New
+          - **Unlimited Custom Motion Gestures:** Tap **\`+ RECORD NEW\`** inside **Gestures** to record **3 takes** (\`1.4s\` countdown ring + live motion trail), average them into a custom 6-axis IMU template, test it live on the **Practice Match % Ring**, and save!
+          - **Custom Vector Icons & Home Quick-Slots:** Every custom gesture renders its own recorded motion trajectory and can be assigned to any of the **4 customizable Home widgets**.
+          - **25 Built-In + Unlimited Custom Signals:** All gestures start OFF by default, with \`TactileSwitch\` ripple-shockwaves and 1.28 MB R8 AOT smoothness.
 
           ### Checksum
           - **SHA-256:** \`$HASH\`
           EOF
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" FlashGuesture-v3.3.1.apk --clobber
+            gh release upload "$TAG" FlashGuesture-v4.0.0.apk --clobber
             gh release edit "$TAG" --notes-file release_notes.md
           else
-            gh release create "$TAG" FlashGuesture-v3.3.1.apk --target main --title "FlashGuesture v3.3.1 — Smooth Softbox Drum Fix" --notes-file release_notes.md
+            gh release create "$TAG" FlashGuesture-v4.0.0.apk --target main --title "FlashGuesture v4.0.0 — Custom Gesture Recorder" --notes-file release_notes.md
           fi

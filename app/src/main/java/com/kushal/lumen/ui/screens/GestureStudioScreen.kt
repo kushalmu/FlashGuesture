@@ -38,12 +38,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.automirrored.rounded.RotateRight
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.RotateRight
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material3.Button
@@ -72,6 +74,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.kushal.lumen.data.CustomGesture
 import com.kushal.lumen.data.GestureAction
 import com.kushal.lumen.data.GestureCatalog
 import com.kushal.lumen.data.GestureCategory
@@ -79,35 +82,56 @@ import com.kushal.lumen.data.GestureConfig
 import com.kushal.lumen.data.GestureId
 import com.kushal.lumen.data.GestureSpec
 import com.kushal.lumen.data.TelemetrySnapshot
+import com.kushal.lumen.ui.components.CustomPathArt
 import com.kushal.lumen.ui.components.GestureMicroArt
 import com.kushal.lumen.ui.components.TactileSwitch
 import com.kushal.lumen.ui.theme.FieldTheme
 import com.kushal.lumen.ui.theme.NDotFont
 import kotlin.math.roundToInt
 
+private enum class StudioFilter { ALL, CUSTOM, MOTION, GYRO, AUDIO, SENSORS, KEYS }
+
 /**
- * Visual-First 25-Gesture Bento Studio:
- * - Single-axis LazyVerticalGrid (zero nested scrollables = 120 FPS!)
- * - Minimal text: large 70dp live animated illustrations + short name + spring TactileSwitch
- * - Category icon pills at top + visual 3-step calibration sheet (zero reading walls)
+ * Visual-First 25 + Unlimited Custom Gestures Bento Studio.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun GestureStudioScreen(
     configs: Map<GestureId, GestureConfig>,
+    customGestures: List<CustomGesture>,
     telemetry: TelemetrySnapshot,
     onUpdateGesture: (GestureId, (GestureConfig) -> GestureConfig) -> Unit,
     onSimulateGesture: (GestureId) -> Unit,
+    onSaveCustomGesture: (CustomGesture) -> Unit,
+    onUpdateCustomGesture: (String, (CustomGesture) -> CustomGesture) -> Unit,
+    onDeleteCustomGesture: (String) -> Unit,
+    onSimulateCustomGesture: (String) -> Unit,
     onRequestMicPermission: () -> Unit,
     onDisarmAll: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedCat by remember { mutableStateOf<GestureCategory?>(null) }
+    var filter by remember { mutableStateOf(StudioFilter.ALL) }
     var inspectedSpec by remember { mutableStateOf<GestureSpec?>(null) }
-    val armed = remember(configs) { configs.values.count { it.enabled } }
-    val filtered = remember(selectedCat) {
-        if (selectedCat == null) GestureCatalog.all else GestureCatalog.all.filter { it.category == selectedCat }
+    var inspectedCustom by remember { mutableStateOf<CustomGesture?>(null) }
+    var showRecorder by remember { mutableStateOf(false) }
+
+    val totalCount = GestureCatalog.all.size + customGestures.size
+    val armed = remember(configs, customGestures) {
+        configs.values.count { it.enabled } + customGestures.count { it.enabled }
     }
+
+    val filteredBuiltIn = remember(filter) {
+        when (filter) {
+            StudioFilter.ALL -> GestureCatalog.all
+            StudioFilter.CUSTOM -> emptyList()
+            StudioFilter.MOTION -> GestureCatalog.all.filter { it.category == GestureCategory.MOTION }
+            StudioFilter.GYRO -> GestureCatalog.all.filter { it.category == GestureCategory.GYRO }
+            StudioFilter.AUDIO -> GestureCatalog.all.filter { it.category == GestureCategory.ACOUSTIC }
+            StudioFilter.SENSORS -> GestureCatalog.all.filter { it.category == GestureCategory.ENVIRONMENT }
+            StudioFilter.KEYS -> GestureCatalog.all.filter { it.category == GestureCategory.HARDWARE }
+        }
+    }
+    val showCustomCards = filter == StudioFilter.ALL || filter == StudioFilter.CUSTOM
 
     Column(
         modifier = modifier
@@ -115,14 +139,13 @@ fun GestureStudioScreen(
             .background(FieldTheme.Background)
             .statusBarsPadding()
     ) {
-        // Minimal Visual Header + Category Icon Strip
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "25 SIGNALS",
+                text = "$totalCount SIGNALS",
                 color = FieldTheme.Ink,
                 fontFamily = NDotFont,
                 fontWeight = FontWeight.Bold,
@@ -149,7 +172,7 @@ fun GestureStudioScreen(
                         .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
-                        text = "$armed/25",
+                        text = "$armed/$totalCount",
                         color = if (armed > 0) FieldTheme.SignalOrange else FieldTheme.TextMuted,
                         fontFamily = NDotFont,
                         fontWeight = FontWeight.Bold,
@@ -159,7 +182,6 @@ fun GestureStudioScreen(
             }
         }
 
-        // Category Icon Filter Pills
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -167,30 +189,27 @@ fun GestureStudioScreen(
                 .padding(horizontal = 16.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            CatPill(
-                label = "ALL",
-                icon = Icons.Rounded.Bolt,
-                selected = selectedCat == null,
-                onClick = { selectedCat = null }
-            )
-            GestureCategory.entries.forEach { cat ->
-                val icon = when (cat) {
-                    GestureCategory.MOTION -> Icons.Rounded.Vibration
-                    GestureCategory.GYRO -> Icons.AutoMirrored.Rounded.RotateRight
-                    GestureCategory.ACOUSTIC -> Icons.Rounded.GraphicEq
-                    GestureCategory.ENVIRONMENT -> Icons.Rounded.Sensors
-                    GestureCategory.HARDWARE -> Icons.Rounded.Keyboard
-                }
-                CatPill(
-                    label = cat.title.uppercase(),
-                    icon = icon,
-                    selected = selectedCat == cat,
-                    onClick = { selectedCat = if (selectedCat == cat) null else cat }
-                )
+            CatPill("ALL", Icons.Rounded.Bolt, filter == StudioFilter.ALL) { filter = StudioFilter.ALL }
+            CatPill("CUSTOM (${customGestures.size})", Icons.Rounded.FiberManualRecord, filter == StudioFilter.CUSTOM) {
+                filter = if (filter == StudioFilter.CUSTOM) StudioFilter.ALL else StudioFilter.CUSTOM
+            }
+            CatPill("MOTION", Icons.Rounded.Vibration, filter == StudioFilter.MOTION) {
+                filter = if (filter == StudioFilter.MOTION) StudioFilter.ALL else StudioFilter.MOTION
+            }
+            CatPill("GYRO", Icons.AutoMirrored.Rounded.RotateRight, filter == StudioFilter.GYRO) {
+                filter = if (filter == StudioFilter.GYRO) StudioFilter.ALL else StudioFilter.GYRO
+            }
+            CatPill("AUDIO", Icons.Rounded.GraphicEq, filter == StudioFilter.AUDIO) {
+                filter = if (filter == StudioFilter.AUDIO) StudioFilter.ALL else StudioFilter.AUDIO
+            }
+            CatPill("SENSORS", Icons.Rounded.Sensors, filter == StudioFilter.SENSORS) {
+                filter = if (filter == StudioFilter.SENSORS) StudioFilter.ALL else StudioFilter.SENSORS
+            }
+            CatPill("KEYS", Icons.Rounded.Keyboard, filter == StudioFilter.KEYS) {
+                filter = if (filter == StudioFilter.KEYS) StudioFilter.ALL else StudioFilter.KEYS
             }
         }
 
-        // Single-axis 2-Column Visual Bento Grid (120 FPS!)
         LazyVerticalGrid(
             columns = GridCells.Fixed(2),
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -198,6 +217,36 @@ fun GestureStudioScreen(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            // Hero "+ RECORD CUSTOM" Bento Tile
+            if (showCustomCards) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(150.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(FieldTheme.Ink)
+                            .border(1.5.dp, FieldTheme.SignalOrange, RoundedCornerShape(22.dp))
+                            .clickable { showRecorder = true }
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("3-TAKE", color = FieldTheme.SignalOrange, fontFamily = NDotFont, fontWeight = FontWeight.Bold, fontSize = 9.5.sp)
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(FieldTheme.SignalOrange))
+                        }
+                        Box(
+                            modifier = Modifier.size(56.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.Add, "Record Custom Gesture", tint = Color.White, modifier = Modifier.size(30.dp))
+                        }
+                        Text("RECORD NEW", color = Color.White, fontFamily = NDotFont, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+                    }
+                }
+            }
+
             if (!telemetry.micPermissionGranted) {
                 item(span = { GridItemSpan(2) }) {
                     Row(
@@ -218,7 +267,17 @@ fun GestureStudioScreen(
                 }
             }
 
-            items(filtered, key = { it.id.name }) { spec ->
+            if (showCustomCards) {
+                items(customGestures, key = { "c_${it.id}" }) { cg ->
+                    BentoCustomCard(
+                        cg = cg,
+                        onToggle = { en -> onUpdateCustomGesture(cg.id) { it.copy(enabled = en) } },
+                        onInspect = { inspectedCustom = cg }
+                    )
+                }
+            }
+
+            items(filteredBuiltIn, key = { it.id.name }) { spec ->
                 val cfg = configs[spec.id] ?: GestureConfig(false, spec.defaultSensitivity, spec.defaultAction)
                 BentoGestureCard(
                     spec = spec,
@@ -230,7 +289,18 @@ fun GestureStudioScreen(
         }
     }
 
-    // Visual-First Calibration Sheet (minimal text, visual 3-step icon flow + large live illustration!)
+    if (showRecorder) {
+        CustomRecorderSheet(
+            existingCount = customGestures.size,
+            onSave = { created ->
+                onSaveCustomGesture(created)
+                showRecorder = false
+            },
+            onDismiss = { showRecorder = false }
+        )
+    }
+
+    // Built-in Visual Calibration Sheet
     inspectedSpec?.let { spec ->
         val cfg = configs[spec.id] ?: GestureConfig(false, spec.defaultSensitivity, spec.defaultAction)
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -245,43 +315,22 @@ fun GestureStudioScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Hero live animated illustration + switch
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Text(spec.shortCode, color = FieldTheme.SignalOrange, fontFamily = NDotFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-                    TactileSwitch(
-                        checked = cfg.enabled,
-                        onCheckedChange = { en -> onUpdateGesture(spec.id) { it.copy(enabled = en) } }
-                    )
+                    TactileSwitch(checked = cfg.enabled, onCheckedChange = { en -> onUpdateGesture(spec.id) { it.copy(enabled = en) } })
                 }
 
                 Box(
-                    modifier = Modifier
-                        .size(104.dp)
-                        .clip(RoundedCornerShape(28.dp))
-                        .background(if (cfg.enabled) FieldTheme.Ink else FieldTheme.SurfaceMuted),
+                    modifier = Modifier.size(104.dp).clip(RoundedCornerShape(28.dp)).background(if (cfg.enabled) FieldTheme.Ink else FieldTheme.SurfaceMuted),
                     contentAlignment = Alignment.Center
                 ) {
-                    GestureMicroArt(
-                        id = spec.id,
-                        accent = if (cfg.enabled) Color.White else FieldTheme.Ink,
-                        active = true,
-                        modifier = Modifier.size(72.dp)
-                    )
+                    GestureMicroArt(id = spec.id, accent = if (cfg.enabled) Color.White else FieldTheme.Ink, active = true, modifier = Modifier.size(72.dp))
                 }
 
                 Text(spec.name, color = FieldTheme.Ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
 
-                // Visual 3-Chip Flow instead of walls of text!
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(FieldTheme.Background)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(FieldTheme.Background).padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -292,10 +341,7 @@ fun GestureStudioScreen(
                     FlowChip(cfg.action.label.uppercase())
                 }
 
-                // Sensitivity Slider
-                Column(
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(FieldTheme.Background).padding(12.dp)
-                ) {
+                Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(FieldTheme.Background).padding(12.dp)) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("SENSITIVITY", color = FieldTheme.TextMuted, fontFamily = NDotFont, fontSize = 9.5.sp)
                         Text("${(cfg.sensitivity * 100).roundToInt()}%", color = FieldTheme.Ink, fontFamily = NDotFont, fontWeight = FontWeight.Bold, fontSize = 11.sp)
@@ -308,12 +354,7 @@ fun GestureStudioScreen(
                     )
                 }
 
-                // Compact Action Chips
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
+                FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     GestureAction.entries.forEach { act ->
                         val picked = cfg.action == act
                         Box(
@@ -340,6 +381,152 @@ fun GestureStudioScreen(
                     Text("TEST FIRE", fontFamily = NDotFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 }
                 Spacer(Modifier.height(6.dp))
+            }
+        }
+    }
+
+    // Custom Gesture Calibration & Delete Sheet
+    inspectedCustom?.let { initialCg ->
+        val liveCg = customGestures.firstOrNull { it.id == initialCg.id } ?: initialCg
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { inspectedCustom = null },
+            sheetState = sheetState,
+            containerColor = FieldTheme.Surface,
+            dragHandle = null
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("CUSTOM", color = FieldTheme.SignalOrange, fontFamily = NDotFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    TactileSwitch(checked = liveCg.enabled, onCheckedChange = { en -> onUpdateCustomGesture(liveCg.id) { it.copy(enabled = en) } })
+                }
+
+                Box(
+                    modifier = Modifier.size(104.dp).clip(RoundedCornerShape(28.dp)).background(if (liveCg.enabled) FieldTheme.Ink else FieldTheme.SurfaceMuted),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CustomPathArt(pathPreview = liveCg.pathPreview, accent = if (liveCg.enabled) Color.White else FieldTheme.Ink, active = true, modifier = Modifier.size(72.dp))
+                }
+
+                Text(liveCg.name, color = FieldTheme.Ink, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+
+                Column(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(FieldTheme.Background).padding(12.dp)) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("SENSITIVITY", color = FieldTheme.TextMuted, fontFamily = NDotFont, fontSize = 9.5.sp)
+                        Text("${(liveCg.sensitivity * 100).roundToInt()}%", color = FieldTheme.Ink, fontFamily = NDotFont, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                    }
+                    Slider(
+                        value = liveCg.sensitivity,
+                        onValueChange = { v -> onUpdateCustomGesture(liveCg.id) { it.copy(sensitivity = v) } },
+                        valueRange = 0.1f..0.95f,
+                        colors = SliderDefaults.colors(thumbColor = FieldTheme.Ink, activeTrackColor = FieldTheme.Ink, inactiveTrackColor = FieldTheme.SurfaceSubtle)
+                    )
+                }
+
+                FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    GestureAction.entries.forEach { act ->
+                        val picked = liveCg.action == act
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (picked) FieldTheme.Ink else FieldTheme.Background)
+                                .border(1.dp, if (picked) FieldTheme.Ink else FieldTheme.Border, RoundedCornerShape(12.dp))
+                                .clickable { onUpdateCustomGesture(liveCg.id) { it.copy(action = act) } }
+                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                        ) {
+                            Text(act.label, color = if (picked) Color.White else FieldTheme.TextSecondary, fontSize = 11.sp, fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal)
+                        }
+                    }
+                }
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(
+                        modifier = Modifier
+                            .size(50.dp)
+                            .clip(CircleShape)
+                            .background(FieldTheme.Background)
+                            .border(1.dp, FieldTheme.AlertRed.copy(alpha = 0.4f), CircleShape)
+                            .clickable {
+                                onDeleteCustomGesture(liveCg.id)
+                                inspectedCustom = null
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.DeleteOutline, "Delete", tint = FieldTheme.AlertRed, modifier = Modifier.size(20.dp))
+                    }
+                    Button(
+                        onClick = { onSimulateCustomGesture(liveCg.id) },
+                        colors = ButtonDefaults.buttonColors(containerColor = FieldTheme.Ink, contentColor = Color.White),
+                        shape = RoundedCornerShape(24.dp),
+                        modifier = Modifier.weight(1f).height(50.dp)
+                    ) {
+                        Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("TEST FIRE", fontFamily = NDotFont, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun BentoCustomCard(
+    cg: CustomGesture,
+    onToggle: (Boolean) -> Unit,
+    onInspect: () -> Unit
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        if (pressed) 0.94f else if (cg.enabled) 1.015f else 1f,
+        spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessHigh),
+        label = "bcc_${cg.id}"
+    )
+    val ripple = remember { Animatable(1f) }
+    LaunchedEffect(cg.enabled) {
+        if (cg.enabled) {
+            ripple.snapTo(0f)
+            ripple.animateTo(1f, tween(460))
+        }
+    }
+    val bg by animateColorAsState(if (cg.enabled) FieldTheme.Ink else FieldTheme.Surface, tween(140), label = "cbg_${cg.id}")
+    val fg = if (cg.enabled) Color.White else FieldTheme.Ink
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(150.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(RoundedCornerShape(22.dp))
+            .background(bg)
+            .border(if (cg.enabled) 1.6.dp else 1.dp, if (cg.enabled) FieldTheme.SignalOrange else FieldTheme.Border, RoundedCornerShape(22.dp))
+            .clickable(interactionSource = interaction, indication = null) { onInspect() }
+    ) {
+        if (ripple.value < 0.99f) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawCircle(
+                    color = FieldTheme.SignalOrange.copy(alpha = (1f - ripple.value) * 0.55f),
+                    radius = 18.dp.toPx() + ripple.value * size.maxDimension * 0.72f,
+                    center = Offset(size.width * 0.8f, size.height * 0.16f),
+                    style = Stroke(width = (3.2f - ripple.value * 2.4f).dp.toPx())
+                )
+            }
+        }
+        Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("USR", color = if (cg.enabled) FieldTheme.SignalOrange else FieldTheme.TextMuted, fontFamily = NDotFont, fontWeight = FontWeight.Bold, fontSize = 9.5.sp)
+                TactileSwitch(checked = cg.enabled, onCheckedChange = onToggle, invertedOnDark = cg.enabled)
+            }
+            CustomPathArt(pathPreview = cg.pathPreview, accent = fg, active = cg.enabled, modifier = Modifier.size(66.dp).align(Alignment.CenterHorizontally))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(cg.name, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (cg.triggerCount > 0) Text("${cg.triggerCount}×", color = FieldTheme.SignalOrange, fontFamily = NDotFont, fontSize = 9.5.sp)
             }
         }
     }
@@ -370,11 +557,7 @@ private fun BentoGestureCard(
         }
     }
 
-    val bg by animateColorAsState(
-        if (cfg.enabled) FieldTheme.Ink else FieldTheme.Surface,
-        tween(140),
-        label = "bg_${spec.id}"
-    )
+    val bg by animateColorAsState(if (cfg.enabled) FieldTheme.Ink else FieldTheme.Surface, tween(140), label = "bg_${spec.id}")
     val fg = if (cfg.enabled) Color.White else FieldTheme.Ink
 
     Box(
@@ -388,14 +571,9 @@ private fun BentoGestureCard(
             }
             .clip(RoundedCornerShape(22.dp))
             .background(bg)
-            .border(
-                width = if (cfg.enabled) 1.6.dp else 1.dp,
-                color = if (cfg.enabled) FieldTheme.SignalOrange else FieldTheme.Border,
-                shape = RoundedCornerShape(22.dp)
-            )
+            .border(if (cfg.enabled) 1.6.dp else 1.dp, if (cfg.enabled) FieldTheme.SignalOrange else FieldTheme.Border, RoundedCornerShape(22.dp))
             .clickable(interactionSource = interaction, indication = null) { onInspect() }
     ) {
-        // Expressive card ripple-shockwave when toggled ON
         if (ripple.value < 0.99f) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val rad = 18.dp.toPx() + ripple.value * size.maxDimension * 0.72f
@@ -408,63 +586,21 @@ private fun BentoGestureCard(
             }
         }
 
-        Column(
-            modifier = Modifier.fillMaxSize().padding(12.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(if (cfg.enabled) FieldTheme.SignalOrange else FieldTheme.TextMuted.copy(alpha = 0.4f))
-                )
-                Text(
-                    text = spec.shortCode,
-                    color = if (cfg.enabled) FieldTheme.SignalOrange else FieldTheme.TextMuted,
-                    fontFamily = NDotFont,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 9.5.sp
-                )
+        Column(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(if (cfg.enabled) FieldTheme.SignalOrange else FieldTheme.TextMuted.copy(alpha = 0.4f)))
+                    Text(spec.shortCode, color = if (cfg.enabled) FieldTheme.SignalOrange else FieldTheme.TextMuted, fontFamily = NDotFont, fontWeight = FontWeight.Bold, fontSize = 9.5.sp)
+                }
+                TactileSwitch(checked = cfg.enabled, onCheckedChange = onToggle, invertedOnDark = cfg.enabled)
             }
-            TactileSwitch(
-                checked = cfg.enabled,
-                onCheckedChange = onToggle,
-                invertedOnDark = cfg.enabled
-            )
-        }
 
-        // Large visual animated illustration (zero reading clutter!)
-        GestureMicroArt(
-            id = spec.id,
-            accent = fg,
-            active = cfg.enabled,
-            modifier = Modifier.size(68.dp).align(Alignment.CenterHorizontally)
-        )
+            GestureMicroArt(id = spec.id, accent = fg, active = cfg.enabled, modifier = Modifier.size(68.dp).align(Alignment.CenterHorizontally))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = spec.name,
-                color = fg,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f)
-            )
-            if (cfg.triggerCount > 0) {
-                Text("${cfg.triggerCount}×", color = FieldTheme.SignalOrange, fontFamily = NDotFont, fontSize = 9.5.sp)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(spec.name, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (cfg.triggerCount > 0) Text("${cfg.triggerCount}×", color = FieldTheme.SignalOrange, fontFamily = NDotFont, fontSize = 9.5.sp)
             }
-        }
         }
     }
 }

@@ -72,13 +72,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kushal.lumen.data.AppSettings
+import com.kushal.lumen.data.CustomGesture
 import com.kushal.lumen.data.GestureCatalog
 import com.kushal.lumen.data.GestureConfig
 import com.kushal.lumen.data.GestureId
-import com.kushal.lumen.data.GestureSpec
 import com.kushal.lumen.data.TelemetrySnapshot
 import com.kushal.lumen.data.TorchMode
 import com.kushal.lumen.data.TorchState
+import com.kushal.lumen.ui.components.CustomPathArt
 import com.kushal.lumen.ui.components.GestureMicroArt
 import com.kushal.lumen.ui.theme.FieldTheme
 import com.kushal.lumen.ui.theme.NDotFont
@@ -98,13 +99,14 @@ fun StageScreen(
     telemetry: TelemetrySnapshot,
     settings: AppSettings,
     configs: Map<GestureId, GestureConfig>,
+    customGestures: List<CustomGesture>,
     armedCount: Int,
     totalCount: Int,
     onToggle: () -> Unit,
     onToggleSos: () -> Unit,
     onBrightnessChange: (Float) -> Unit,
-    onToggleGesture: (GestureId) -> Unit,
-    onAssignQuickSlot: (Int, GestureId) -> Unit,
+    onToggleSlot: (String) -> Unit,
+    onAssignQuickSlot: (Int, String) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -133,7 +135,12 @@ fun StageScreen(
     }
 
     val slots = settings.quickSlots.take(4).let {
-        if (it.size == 4) it else listOf(GestureId.MOTO_CHOP, GestureId.DOUBLE_CLAP, GestureId.PROXIMITY_WAVE, GestureId.MAGNET_SNAP)
+        if (it.size == 4) it else listOf(
+            "B:${GestureId.MOTO_CHOP.name}",
+            "B:${GestureId.DOUBLE_CLAP.name}",
+            "B:${GestureId.PROXIMITY_WAVE.name}",
+            "B:${GestureId.MAGNET_SNAP.name}"
+        )
     }
     var showToast by remember { mutableStateOf(false) }
     LaunchedEffect(telemetry.lastTriggeredAtMs) {
@@ -143,7 +150,10 @@ fun StageScreen(
             showToast = false
         }
     }
-    val recentSpec = if (showToast) telemetry.lastTriggeredId?.let { GestureCatalog.byId[it] } else null
+    val recentTitle = if (showToast) {
+        telemetry.lastTriggeredId?.let { GestureCatalog.byId[it]?.let { s -> "${s.shortCode} • ${s.name.uppercase()}" } }
+            ?: telemetry.lastTriggeredName?.let { "USR • ${it.uppercase()}" }
+    } else null
 
     Box(modifier = modifier.fillMaxSize().background(FieldTheme.Background)) {
         // Lightweight single-pass blurred aura + shockwave ring
@@ -266,11 +276,11 @@ fun StageScreen(
             )
 
             AnimatedVisibility(
-                visible = recentSpec != null,
+                visible = recentTitle != null,
                 enter = fadeIn() + scaleIn(initialScale = 0.92f),
                 exit = fadeOut() + scaleOut(targetScale = 0.92f)
             ) {
-                recentSpec?.let { spec ->
+                recentTitle?.let { label ->
                     Row(
                         modifier = Modifier
                             .padding(top = 6.dp)
@@ -281,12 +291,12 @@ fun StageScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(Modifier.size(6.dp).clip(CircleShape).background(FieldTheme.SignalOrange))
-                        Text("${spec.shortCode} • ${spec.name.uppercase()}", color = Color.White, fontFamily = NDotFont, fontSize = 10.sp)
+                        Text(label, color = Color.White, fontFamily = NDotFont, fontSize = 10.sp)
                     }
                 }
             }
 
-            // 3. Responsive 2x2 Customizable Quick-Access Gesture Widgets
+            // 3. Responsive 2x2 Customizable Quick-Access Gesture Widgets (supports built-in + custom!)
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -295,40 +305,12 @@ fun StageScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
             ) {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    QuickGestureWidget(
-                        spec = GestureCatalog.byId[slots[0]] ?: GestureCatalog.all[0],
-                        config = configs[slots[0]],
-                        darkStyle = false,
-                        onToggle = { onToggleGesture(slots[0]) },
-                        onSwap = { editingSlot = 0 },
-                        modifier = Modifier.weight(1f).testTag("quick_slot_0")
-                    )
-                    QuickGestureWidget(
-                        spec = GestureCatalog.byId[slots[1]] ?: GestureCatalog.all[1],
-                        config = configs[slots[1]],
-                        darkStyle = true,
-                        onToggle = { onToggleGesture(slots[1]) },
-                        onSwap = { editingSlot = 1 },
-                        modifier = Modifier.weight(1f).testTag("quick_slot_1")
-                    )
+                    QuickSlotWidget(slots[0], configs, customGestures, darkStyle = false, onToggle = { onToggleSlot(slots[0]) }, onSwap = { editingSlot = 0 }, modifier = Modifier.weight(1f).testTag("quick_slot_0"))
+                    QuickSlotWidget(slots[1], configs, customGestures, darkStyle = true, onToggle = { onToggleSlot(slots[1]) }, onSwap = { editingSlot = 1 }, modifier = Modifier.weight(1f).testTag("quick_slot_1"))
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    QuickGestureWidget(
-                        spec = GestureCatalog.byId[slots[2]] ?: GestureCatalog.all[2],
-                        config = configs[slots[2]],
-                        darkStyle = true,
-                        onToggle = { onToggleGesture(slots[2]) },
-                        onSwap = { editingSlot = 2 },
-                        modifier = Modifier.weight(1f).testTag("quick_slot_2")
-                    )
-                    QuickGestureWidget(
-                        spec = GestureCatalog.byId[slots[3]] ?: GestureCatalog.all[3],
-                        config = configs[slots[3]],
-                        darkStyle = false,
-                        onToggle = { onToggleGesture(slots[3]) },
-                        onSwap = { editingSlot = 3 },
-                        modifier = Modifier.weight(1f).testTag("quick_slot_3")
-                    )
+                    QuickSlotWidget(slots[2], configs, customGestures, darkStyle = true, onToggle = { onToggleSlot(slots[2]) }, onSwap = { editingSlot = 2 }, modifier = Modifier.weight(1f).testTag("quick_slot_2"))
+                    QuickSlotWidget(slots[3], configs, customGestures, darkStyle = false, onToggle = { onToggleSlot(slots[3]) }, onSwap = { editingSlot = 3 }, modifier = Modifier.weight(1f).testTag("quick_slot_3"))
                 }
             }
 
@@ -441,14 +423,15 @@ fun StageScreen(
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 18.dp)) {
                 Text("SLOT 0${slotIdx + 1} // ASSIGN GESTURE", color = FieldTheme.TextMuted, fontFamily = NDotFont, fontSize = 10.sp)
-                Text("Pick any of ${GestureCatalog.all.size} triggers", color = FieldTheme.Ink, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
+                Text("Pick any of ${GestureCatalog.all.size + customGestures.size} triggers", color = FieldTheme.Ink, fontWeight = FontWeight.Bold, fontSize = 20.sp, modifier = Modifier.padding(top = 2.dp, bottom = 12.dp))
                 LazyColumn(
                     modifier = Modifier.fillMaxWidth().height(420.dp),
                     contentPadding = PaddingValues(bottom = 18.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    items(GestureCatalog.all, key = { it.id.name }) { spec ->
-                        val selected = slots[slotIdx] == spec.id
+                    items(customGestures, key = { "sc_${it.id}" }) { cg ->
+                        val key = "C:${cg.id}"
+                        val selected = slots[slotIdx] == key
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -456,7 +439,32 @@ fun StageScreen(
                                 .background(if (selected) FieldTheme.Ink else FieldTheme.Background)
                                 .border(1.dp, if (selected) FieldTheme.Ink else FieldTheme.Border, RoundedCornerShape(16.dp))
                                 .clickable {
-                                    onAssignQuickSlot(slotIdx, spec.id)
+                                    onAssignQuickSlot(slotIdx, key)
+                                    editingSlot = null
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            CustomPathArt(cg.pathPreview, accent = if (selected) Color.White else FieldTheme.Ink, active = selected, modifier = Modifier.size(34.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(cg.name, color = if (selected) Color.White else FieldTheme.Ink, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                                Text("CUSTOM • ${cg.action.label}", color = if (selected) Color.White.copy(alpha = 0.7f) else FieldTheme.TextMuted, fontFamily = FontFamily.Monospace, fontSize = 9.5.sp)
+                            }
+                            if (selected) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    items(GestureCatalog.all, key = { it.id.name }) { spec ->
+                        val key = "B:${spec.id.name}"
+                        val selected = slots[slotIdx] == key
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (selected) FieldTheme.Ink else FieldTheme.Background)
+                                .border(1.dp, if (selected) FieldTheme.Ink else FieldTheme.Border, RoundedCornerShape(16.dp))
+                                .clickable {
+                                    onAssignQuickSlot(slotIdx, key)
                                     editingSlot = null
                                 }
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -483,15 +491,24 @@ fun StageScreen(
 }
 
 @Composable
-private fun QuickGestureWidget(
-    spec: GestureSpec,
-    config: GestureConfig?,
+private fun QuickSlotWidget(
+    slotKey: String,
+    configs: Map<GestureId, GestureConfig>,
+    customGestures: List<CustomGesture>,
     darkStyle: Boolean,
     onToggle: () -> Unit,
     onSwap: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val active = config?.enabled == true
+    val custom = if (slotKey.startsWith("C:")) customGestures.firstOrNull { it.id == slotKey.removePrefix("C:") } else null
+    val spec = if (custom == null) {
+        val gid = runCatching { GestureId.valueOf(slotKey.removePrefix("B:")) }.getOrDefault(GestureId.MOTO_CHOP)
+        GestureCatalog.byId[gid] ?: GestureCatalog.all[0]
+    } else null
+
+    val active = custom?.enabled ?: (configs[spec?.id]?.enabled == true)
+    val title = custom?.name ?: spec?.name ?: "Gesture"
+    val count = custom?.triggerCount ?: (configs[spec?.id]?.triggerCount ?: 0)
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -581,12 +598,11 @@ private fun QuickGestureWidget(
                 }
             }
 
-            GestureMicroArt(
-                id = spec.id,
-                accent = fg,
-                active = active,
-                modifier = Modifier.size(42.dp).align(Alignment.CenterHorizontally)
-            )
+            if (custom != null) {
+                CustomPathArt(pathPreview = custom.pathPreview, accent = fg, active = active, modifier = Modifier.size(42.dp).align(Alignment.CenterHorizontally))
+            } else if (spec != null) {
+                GestureMicroArt(id = spec.id, accent = fg, active = active, modifier = Modifier.size(42.dp).align(Alignment.CenterHorizontally))
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -594,7 +610,7 @@ private fun QuickGestureWidget(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = spec.name,
+                    text = title,
                     color = fg,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 11.sp,
@@ -603,7 +619,7 @@ private fun QuickGestureWidget(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "${config?.triggerCount ?: 0}",
+                    text = "$count",
                     color = fg.copy(alpha = 0.6f),
                     fontFamily = NDotFont,
                     fontSize = 10.sp

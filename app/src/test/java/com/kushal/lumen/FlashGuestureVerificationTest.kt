@@ -5,7 +5,9 @@ import com.kushal.lumen.data.AppTab
 import com.kushal.lumen.data.GestureCatalog
 import com.kushal.lumen.data.GestureId
 import com.kushal.lumen.data.TorchMode
+import com.kushal.lumen.engine.CustomTemplateMatcher
 import com.kushal.lumen.engine.FftProcessor
+import com.kushal.lumen.engine.ImuSample
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -65,5 +67,34 @@ class FlashGuestureVerificationTest {
             val brightness = 0.15f + (click / 100f) * 0.85f
             assertTrue(brightness in 0.15f..1.0f)
         }
+    }
+
+    @Test
+    fun customTemplateAveragingAndMatchingWorks() {
+        fun makeTake(scale: Float): List<ImuSample> = List(32) { i ->
+            val phase = i / 31.0 * 2.0 * PI
+            val a = (sin(phase) * 6.0 * scale + 7.0 * scale).toFloat()
+            val g = (sin(phase) * 2.5 * scale + 3.0 * scale).toFloat()
+            ImuSample(lx = (sin(phase) * 5f).toFloat(), ly = (i / 10f), lz = 0f, accelMag = a, gyroMag = g)
+        }
+
+        val built = CustomTemplateMatcher.buildAveragedTemplate(
+            listOf(makeTake(1.0f), makeTake(1.1f), makeTake(0.9f))
+        )
+        assertEquals(64, built.template.size)
+        assertEquals(64, built.pathPreview.size)
+        assertTrue(built.pathPreview.all { it in -1f..1f })
+
+        // Identical gesture matches strongly (> 0.90)
+        val probe = makeTake(1.0f)
+        val winA = FloatArray(32) { probe[it].accelMag }
+        val winG = FloatArray(32) { probe[it].gyroMag }
+        val score = CustomTemplateMatcher.matchScore(winA, winG, built.template, built.minEnergy)
+        assertTrue("Expected high match score > 0.90, got $score", score > 0.90f)
+
+        // Resting phone (near 0 energy) is rejected
+        val flat = FloatArray(32) { 0.1f }
+        val flatScore = CustomTemplateMatcher.matchScore(flat, flat, built.template, built.minEnergy)
+        assertEquals(0f, flatScore, 0.001f)
     }
 }

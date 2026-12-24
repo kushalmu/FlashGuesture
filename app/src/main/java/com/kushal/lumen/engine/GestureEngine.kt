@@ -12,6 +12,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import androidx.core.content.ContextCompat
+import com.kushal.lumen.data.CustomGesture
 import com.kushal.lumen.data.GestureCatalog
 import com.kushal.lumen.data.GestureCategory
 import com.kushal.lumen.data.GestureConfig
@@ -40,6 +41,7 @@ import kotlin.math.sqrt
 class GestureEngine(
     private val context: Context,
     private val onGestureTriggered: (GestureId, Float, String) -> Unit,
+    private val onCustomGestureTriggered: (String) -> Unit,
     private val onRotaryDelta: (Float) -> Unit,
     private val isTorchOn: () -> Boolean
 ) : SensorEventListener {
@@ -57,6 +59,13 @@ class GestureEngine(
     var configs: Map<GestureId, GestureConfig> = GestureCatalog.all.associate {
         it.id to GestureConfig(false, it.defaultSensitivity, it.defaultAction)
     }
+        set(value) {
+            field = value
+            if (running) reconfigureSensors()
+        }
+
+    @Volatile
+    var customGestures: List<CustomGesture> = emptyList()
         set(value) {
             field = value
             if (running) reconfigureSensors()
@@ -82,6 +91,20 @@ class GestureEngine(
     private var magUt = 45f
     private var azimuthDeg = 0f
 
+    // Custom Gesture 3-take recording & live 32-frame matching buffers
+    private val customAccelRing = FloatArray(CustomTemplateMatcher.FRAMES)
+    private val customGyroRing = FloatArray(CustomTemplateMatcher.FRAMES)
+    private var customCursor = 0
+    private val lastCustomFireMs = mutableMapOf<String, Long>()
+
+    @Volatile private var recordingTake = false
+    private val currentTakeSamples = mutableListOf<ImuSample>()
+    @Volatile private var practiceTemplate: CustomGesture? = null
+    private val _liveRecordingPath = MutableStateFlow<List<Pair<Float, Float>>>(emptyList())
+    val liveRecordingPath: StateFlow<List<Pair<Float, Float>>> = _liveRecordingPath.asStateFlow()
+    private val _practiceMatchScore = MutableStateFlow(0f)
+    val practiceMatchScore: StateFlow<Float> = _practiceMatchScore.asStateFlow()
+
     private var lastPublishMs = 0L
     private var sensorSamples = 0
     private var lastHzTickMs = System.currentTimeMillis()
@@ -93,6 +116,8 @@ class GestureEngine(
 
     private val lastFireMs = mutableMapOf<GestureId, Long>()
     private var lastTriggeredId: GestureId? = null
+    private var lastTriggeredCustomId: String? = null
+    private var lastTriggeredName: String? = null
     private var lastTriggeredAtMs = 0L
 
     // State machines
@@ -130,11 +155,13 @@ class GestureEngine(
         reconfigureSensors()
     }
 
-    private fun needsHighRateImu(): Boolean = configs.any { (id, cfg) ->
-        if (!cfg.enabled) return@any false
-        val cat = GestureCatalog.byId[id]?.category
-        cat == GestureCategory.MOTION || cat == GestureCategory.GYRO || id == GestureId.DARK_PICKUP
-    }
+    private fun needsHighRateImu(): Boolean = recordingTake || practiceTemplate != null ||
+        customGestures.any { it.enabled } ||
+        configs.any { (id, cfg) ->
+            if (!cfg.enabled) return@any false
+            val cat = GestureCatalog.byId[id]?.category
+            cat == GestureCategory.MOTION || cat == GestureCategory.GYRO || id == GestureId.DARK_PICKUP
+        }
 
     private fun needsMic(): Boolean = configs.any { (id, cfg) ->
         cfg.enabled && GestureCatalog.byId[id]?.category == GestureCategory.ACOUSTIC
@@ -200,6 +227,36 @@ class GestureEngine(
         publishTelemetry(force = true)
     }
 
+    fun startRecordingTake() {
+        synchronized(currentTakeSamples) { currentTakeSamples.clear() }
+        _liveRecordingPath.value = emptyList()
+        recordingTake = true
+        reconfigureSensors()
+    }
+
+    fun finishRecordingTake(): List<ImuSample> {
+        recordingTake = false
+        val copy = synchronized(currentTakeSamples) { currentTakeSamples.toList() }
+        reconfigureSensors()
+        return copy
+    }
+
+    fun setPracticeTemplate(custom: CustomGesture?) {
+        practiceTemplate = custom
+        _practiceMatchScore.value = 0f
+        reconfigureSensors()
+    }
+
+    fun simulateCustomGesture(id: String) {
+        onCustomGestureTriggered(id)
+        val name = customGestures.firstOrNull { it.id == id }?.name ?: "Custom"
+        lastTriggeredId = null
+        lastTriggeredCustomId = id
+        lastTriggeredName = name
+        lastTriggeredAtMs = System.currentTimeMillis()
+        publishTelemetry(force = true)
+    }
+
     fun onVolumeKeyDown(): Boolean {
         val cfg = configs[GestureId.VOLUME_DOUBLE_CLICK] ?: return false
         if (!cfg.enabled) return false
@@ -256,6 +313,7 @@ class GestureEngine(
                     detectKnocks(jerkZ, linMag, now)
                     detectFreeFallCatch(rawMag, now)
                     detectDarkPickup(now)
+                    processCustomWindow(lx, ly, lz, now)
                 }
                 detectFlipFaceDown(az, now)
                 checkPalmHoldDwell(now)
@@ -528,9 +586,68 @@ class GestureEngine(
         }
         lastFireMs[id] = now
         lastTriggeredId = id
+        lastTriggeredCustomId = null
+        lastTriggeredName = GestureCatalog.byId[id]?.name
         lastTriggeredAtMs = now
         onGestureTriggered(id, confidence, detail)
         publishTelemetry(force = true)
+    }
+
+    private fun processCustomWindow(lx: Float, ly: Float, lz: Float, now: Long) {
+        val gMag = sqrt(gx * gx + gy * gy + gz * gz)
+        if (recordingTake) {
+            synchronized(currentTakeSamples) {
+                if (currentTakeSamples.size < 160) {
+                    currentTakeSamples.add(ImuSample(lx, ly, lz, linMag, gMag))
+                    if (currentTakeSamples.size % 2 == 0) {
+                        val pts = currentTakeSamples.takeLast(32).map { (it.lx / 14f).coerceIn(-1f, 1f) to (it.ly / 14f).coerceIn(-1f, 1f) }
+                        _liveRecordingPath.value = pts
+                    }
+                }
+            }
+        }
+
+        val hasArmedCustom = customGestures.any { it.enabled }
+        val practice = practiceTemplate
+        if (!hasArmedCustom && practice == null) return
+
+        val n = CustomTemplateMatcher.FRAMES
+        customAccelRing[customCursor] = linMag
+        customGyroRing[customCursor] = gMag
+        customCursor = (customCursor + 1) % n
+
+        val winA = FloatArray(n)
+        val winG = FloatArray(n)
+        for (i in 0 until n) {
+            val idx = (customCursor + i) % n
+            winA[i] = customAccelRing[idx]
+            winG[i] = customGyroRing[idx]
+        }
+
+        if (practice != null) {
+            val score = CustomTemplateMatcher.matchScore(winA, winG, practice.template, practice.minEnergy)
+            _practiceMatchScore.value = score
+        }
+
+        if (hasArmedCustom) {
+            for (cg in customGestures) {
+                if (!cg.enabled) continue
+                val cooldown = lastCustomFireMs[cg.id] ?: 0L
+                if (now - cooldown < 950L) continue
+                val needed = 0.86f - cg.sensitivity * 0.28f // 0.58..0.86
+                val score = CustomTemplateMatcher.matchScore(winA, winG, cg.template, cg.minEnergy)
+                if (score >= needed && !isPocketBlocked()) {
+                    lastCustomFireMs[cg.id] = now
+                    lastTriggeredId = null
+                    lastTriggeredCustomId = cg.id
+                    lastTriggeredName = cg.name
+                    lastTriggeredAtMs = now
+                    onCustomGestureTriggered(cg.id)
+                    publishTelemetry(force = true)
+                    break
+                }
+            }
+        }
     }
 
     @SuppressLint("MissingPermission")
@@ -639,6 +756,8 @@ class GestureEngine(
             micPermissionGranted = hasMicPermission(),
             micRunning = micRunning,
             lastTriggeredId = lastTriggeredId,
+            lastTriggeredCustomId = lastTriggeredCustomId,
+            lastTriggeredName = lastTriggeredName,
             lastTriggeredAtMs = lastTriggeredAtMs,
             engineRunning = running
         )

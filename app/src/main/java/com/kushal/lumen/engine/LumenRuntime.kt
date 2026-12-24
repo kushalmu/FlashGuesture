@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
 import com.kushal.lumen.data.AppSettings
+import com.kushal.lumen.data.CustomGesture
 import com.kushal.lumen.data.GestureAction
 import com.kushal.lumen.data.GestureConfig
 import com.kushal.lumen.data.GestureId
@@ -19,7 +20,7 @@ import kotlinx.coroutines.flow.update
 
 /**
  * Shared singleton runtime keeping MainActivity, Quick Settings Tile,
- * and Foreground Gesture Service perfectly synchronized.
+ * and Foreground Gesture Service synchronized around all 25 built-in + unlimited custom gestures.
  */
 object LumenRuntime {
     @Volatile private var initialized = false
@@ -34,6 +35,9 @@ object LumenRuntime {
 
     private val _configs = MutableStateFlow<Map<GestureId, GestureConfig>>(emptyMap())
     val configs: StateFlow<Map<GestureId, GestureConfig>> = _configs.asStateFlow()
+
+    private val _customGestures = MutableStateFlow<List<CustomGesture>>(emptyList())
+    val customGestures: StateFlow<List<CustomGesture>> = _customGestures.asStateFlow()
 
     private val _settings = MutableStateFlow(AppSettings())
     val settings: StateFlow<AppSettings> = _settings.asStateFlow()
@@ -50,8 +54,10 @@ object LumenRuntime {
             haptics = HapticEngine(appContext)
             torch = TorchController(appContext, haptics)
             val loadedConfigs = store.loadGestureConfigs()
+            val loadedCustom = store.loadCustomGestures()
             val loadedSettings = store.loadSettings()
             _configs.value = loadedConfigs
+            _customGestures.value = loadedCustom
             _settings.value = loadedSettings
             haptics.enabled = loadedSettings.hapticsEnabled
             torch.autoOffMinutes = loadedSettings.autoOffMinutes
@@ -59,6 +65,7 @@ object LumenRuntime {
             gestures = GestureEngine(
                 context = appContext,
                 onGestureTriggered = { id, _, detail -> handleGestureAction(id, detail) },
+                onCustomGestureTriggered = { customId -> handleCustomGestureAction(customId) },
                 onRotaryDelta = { delta ->
                     val target = (torch.state.value.brightness + delta).coerceIn(0.08f, 1.0f)
                     torch.setBrightness(target)
@@ -67,6 +74,7 @@ object LumenRuntime {
             )
             gestures.pocketGuardEnabled = loadedSettings.pocketGuard
             gestures.configs = loadedConfigs
+            gestures.customGestures = loadedCustom
             initialized = true
         }
     }
@@ -86,8 +94,22 @@ object LumenRuntime {
             }
             return
         }
+        executeAction(current.action)
+    }
 
-        when (current.action) {
+    private fun handleCustomGestureAction(customId: String) {
+        val target = _customGestures.value.firstOrNull { it.id == customId } ?: return
+        val nextList = _customGestures.value.map {
+            if (it.id == customId) it.copy(triggerCount = it.triggerCount + 1) else it
+        }
+        _customGestures.value = nextList
+        gestures.customGestures = nextList
+        store.saveCustomGestures(nextList)
+        executeAction(target.action)
+    }
+
+    private fun executeAction(action: GestureAction) {
+        when (action) {
             GestureAction.TOGGLE -> torch.toggle(fromGesture = true)
             GestureAction.MAX_TURBO -> torch.turnOn(brightness = 1.0f, mode = TorchMode.SOLID, fromGesture = true)
             GestureAction.DIM_NIGHT -> torch.turnOn(brightness = 0.2f, mode = TorchMode.SOLID, fromGesture = true)
@@ -107,11 +129,39 @@ object LumenRuntime {
         haptics.tick()
     }
 
-    fun setQuickSlot(slotIndex: Int, gestureId: GestureId) {
+    fun addCustomGesture(custom: CustomGesture) {
+        val nextList = listOf(custom) + _customGestures.value
+        _customGestures.value = nextList
+        gestures.customGestures = nextList
+        store.saveCustomGestures(nextList)
+        haptics.gestureAccepted()
+    }
+
+    fun updateCustomGesture(id: String, transform: (CustomGesture) -> CustomGesture) {
+        val nextList = _customGestures.value.map { if (it.id == id) transform(it) else it }
+        _customGestures.value = nextList
+        gestures.customGestures = nextList
+        store.saveCustomGestures(nextList)
+        haptics.tick()
+    }
+
+    fun deleteCustomGesture(id: String) {
+        val nextList = _customGestures.value.filterNot { it.id == id }
+        _customGestures.value = nextList
+        gestures.customGestures = nextList
+        store.saveCustomGestures(nextList)
+        // Reset any Home quick-slot pointing to this deleted custom gesture
+        val fallback = "B:${GestureId.MOTO_CHOP.name}"
+        val slots = _settings.value.quickSlots.map { if (it == "C:$id") fallback else it }
+        updateSettings { it.copy(quickSlots = slots) }
+        haptics.detent()
+    }
+
+    fun setQuickSlot(slotIndex: Int, slotKey: String) {
         val idx = slotIndex.coerceIn(0, 3)
         val cur = _settings.value.quickSlots.toMutableList()
-        while (cur.size < 4) cur.add(GestureId.MOTO_CHOP)
-        cur[idx] = gestureId
+        while (cur.size < 4) cur.add("B:${GestureId.MOTO_CHOP.name}")
+        cur[idx] = slotKey
         updateSettings { it.copy(quickSlots = cur) }
         haptics.detent()
     }
@@ -122,8 +172,12 @@ object LumenRuntime {
             store.saveGestureConfig(id, updated)
             updated
         }
+        val nextCustom = _customGestures.value.map { it.copy(enabled = false) }
         _configs.value = nextMap
+        _customGestures.value = nextCustom
         gestures.configs = nextMap
+        gestures.customGestures = nextCustom
+        store.saveCustomGestures(nextCustom)
         haptics.detent()
     }
 
