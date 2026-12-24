@@ -248,13 +248,13 @@ fun StageScreen(
             }
             Text(
                 text = if (torch.isOn) {
-                    "${(torch.brightness * 100).roundToInt()}% OUTPUT • ${torch.mode.label.uppercase()}"
+                    "${(torch.brightness * 100).roundToInt()}% • ${torch.mode.label.uppercase()}"
                 } else {
-                    "TAP CARD TO ARM • TAP ⇄ TO CUSTOMIZE"
+                    "TAP TO ARM  •  ⇄ TO SWAP"
                 },
                 color = FieldTheme.TextSecondary,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 9.5.sp,
+                fontFamily = NDotFont,
+                fontSize = 10.sp,
                 letterSpacing = 0.7.sp,
                 modifier = Modifier.padding(top = 2.dp)
             )
